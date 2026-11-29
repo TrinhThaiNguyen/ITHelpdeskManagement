@@ -42,6 +42,166 @@ public class TicketsController : Controller
         return isAuthorized;
     }
 
+    private bool IsCreateAuthorized()
+    {
+        var token = HttpContext.Session.GetString("AccessToken");
+        var expiresAt = HttpContext.Session.GetString("ExpiresAtUtc");
+        var roles = HttpContext.Session.GetString("Roles");
+
+        if (string.IsNullOrWhiteSpace(token) ||
+            !DateTime.TryParse(
+                expiresAt,
+                null,
+                DateTimeStyles.RoundtripKind,
+                out var expiration) ||
+            expiration <= DateTime.UtcNow)
+        {
+            HttpContext.Session.Clear();
+            return false;
+        }
+
+        return (roles ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Any(role =>
+                role.Equals("Admin", StringComparison.OrdinalIgnoreCase) ||
+                role.Equals("ITStaff", StringComparison.OrdinalIgnoreCase) ||
+                role.Equals("Requester", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Create(
+    CancellationToken cancellationToken = default)
+    {
+        if (!IsCreateAuthorized())
+        {
+            return RedirectToAction("Login", "Account");
+        }
+
+        var roles = HttpContext.Session.GetString("Roles") ?? string.Empty;
+
+        var canSelectRequester = roles
+            .Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Any(role =>
+                role.Equals("Admin", StringComparison.OrdinalIgnoreCase) ||
+                role.Equals("ITStaff", StringComparison.OrdinalIgnoreCase));
+
+        var model = new CreateTicketViewModel
+        {
+            Priority = 2,
+            CanSelectRequester = canSelectRequester
+        };
+
+        try
+        {
+            await LoadCreateDropdownsAsync(model, cancellationToken);
+            return View(model);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            HttpContext.Session.Clear();
+            return RedirectToAction("Login", "Account");
+        }
+        catch (HttpRequestException)
+        {
+            TempData["ErrorMessage"] = "Unable to load ticket creation data. Please refresh and try again.";
+            return View(model);
+        }
+        catch (TaskCanceledException)
+        {
+            TempData["ErrorMessage"] = "The ticket service request timed out. Please try again.";
+            return View(model);
+        }
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Create(
+        CreateTicketViewModel model,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsCreateAuthorized())
+        {
+            return RedirectToAction("Login", "Account");
+        }
+
+        var roles = HttpContext.Session.GetString("Roles") ?? string.Empty;
+
+        var canSelectRequester = roles
+            .Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Any(role =>
+                role.Equals("Admin", StringComparison.OrdinalIgnoreCase) ||
+                role.Equals("ITStaff", StringComparison.OrdinalIgnoreCase));
+
+        model.CanSelectRequester = canSelectRequester;
+
+        if (canSelectRequester &&
+            (!model.RequesterId.HasValue ||
+             model.RequesterId.Value == Guid.Empty))
+        {
+            ModelState.AddModelError(
+                nameof(model.RequesterId),
+                "Please select a requester.");
+        }
+
+        if (!ModelState.IsValid)
+        {
+            await LoadCreateDropdownsAsync(model, cancellationToken);
+            return View(model);
+        }
+
+        try
+        {
+            var ticketId = await _ticketApiService.CreateTicketAsync(
+                model,
+                canSelectRequester,
+                cancellationToken);
+
+            TempData["SuccessMessage"] = "Ticket created successfully.";
+
+            if (canSelectRequester)
+            {
+                return RedirectToAction(nameof(Details), new { id = ticketId });
+            }
+
+            return RedirectToAction(
+                nameof(CreateConfirmation),
+                new { id = ticketId });
+        }
+        catch (UnauthorizedAccessException)
+        {
+            HttpContext.Session.Clear();
+            return RedirectToAction("Login", "Account");
+        }
+        catch (HttpRequestException)
+        {
+            TempData["ErrorMessage"] = "Unable to create ticket. Please check the information and try again.";
+            await LoadCreateDropdownsAsync(model, cancellationToken);
+            return View(model);
+        }
+        catch (TaskCanceledException)
+        {
+            TempData["ErrorMessage"] = "The ticket creation request timed out.";
+            await LoadCreateDropdownsAsync(model, cancellationToken);
+            return View(model);
+        }
+    }
+
+    [HttpGet]
+    public IActionResult CreateConfirmation(Guid id)
+    {
+        if (!IsCreateAuthorized())
+        {
+            return RedirectToAction("Login", "Account");
+        }
+
+        if (id == Guid.Empty)
+        {
+            return NotFound();
+        }
+
+        return View(id);
+    }
+
     public async Task<IActionResult> Index(
         string? searchTerm,
         int? status,
@@ -370,6 +530,22 @@ public class TicketsController : Controller
             cancellationToken);
     }
 
+    private async Task LoadCreateDropdownsAsync(
+        CreateTicketViewModel model,
+        CancellationToken cancellationToken)
+    {
+        model.Categories = await _ticketApiService.GetCategoriesAsync(
+            cancellationToken);
+
+        model.Departments = await _ticketApiService.GetDepartmentsAsync(
+            cancellationToken);
+
+        if (model.CanSelectRequester)
+        {
+            model.Employees = await _ticketApiService.GetActiveEmployeesAsync(
+                cancellationToken);
+        }
+    }
 
     [HttpPost]
     [ValidateAntiForgeryToken]

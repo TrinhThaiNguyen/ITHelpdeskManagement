@@ -8,8 +8,21 @@
 
     var isSignedIn = !string.IsNullOrWhiteSpace(Context.Session.GetString("AccessToken"));
     var userEmail = Context.Session.GetString("Email") ?? string.Empty;
-    var userRoles = (Context.Session.GetString("Roles") ?? string.Empty).Replace(",", " / ");
-    var userInitial = string.IsNullOrWhiteSpace(userEmail) ? "U" : userEmail.Trim().Substring(0, 1).ToUpperInvariant();
+    var roles = (Context.Session.GetString("Roles") ?? string.Empty)
+    .Split(',', StringSplitOptions.RemoveEmptyEntries);
+
+    var userRoles = string.Join(" / ", roles);
+
+    var isAdminOrITStaff = roles.Any(role =>
+        role.Equals("Admin", StringComparison.OrdinalIgnoreCase) ||
+        role.Equals("ITStaff", StringComparison.OrdinalIgnoreCase));
+
+    var isRequester = roles.Any(role =>
+        role.Equals("Requester", StringComparison.OrdinalIgnoreCase));
+
+    var userInitial = string.IsNullOrWhiteSpace(userEmail)
+        ? "U"
+        : userEmail.Trim().Substring(0, 1).ToUpperInvariant();
 }
 
 <!DOCTYPE html>
@@ -344,18 +357,40 @@
                                asp-controller="Home" asp-action="Index">Home</a>
                         </li>
 
-                        @if (isSignedIn)
-                        {
-                            <li class="nav-item">
-                                <a class="@NavClass(IsActive("Dashboard"))"
-                                   asp-controller="Dashboard" asp-action="Index">Dashboard</a>
-                            </li>
+                    @if (isSignedIn && isAdminOrITStaff)
+                    {
+                        <li class="nav-item">
+                            <a class="@NavClass(IsActive("Dashboard"))"
+                               asp-controller="Dashboard"
+                               asp-action="Index">Dashboard</a>
+                        </li>
 
-                            <li class="nav-item">
-                                <a class="@NavClass(IsActive("Tickets"))"
-                                   asp-controller="Tickets" asp-action="Index">Ticket Management</a>
-                            </li>
-                        }
+                        <li class="nav-item">
+                            <a class="@NavClass(IsActive("Tickets") &&
+                                                !string.Equals(ViewContext.RouteData.Values["action"]?.ToString(),
+                                                "Create", StringComparison.OrdinalIgnoreCase) &&
+                                                !string.Equals(ViewContext.RouteData.Values["action"]?.ToString(),
+                                                "CreateConfirmation", StringComparison.OrdinalIgnoreCase))"
+                               asp-controller="Tickets"
+                               asp-action="Index">Ticket Management</a>
+                        </li>
+
+                        <li class="nav-item">
+                            <a class="@NavClass(IsActive("Tickets") &&
+                                                string.Equals(ViewContext.RouteData.Values["action"]?.ToString(),
+                                                "Create", StringComparison.OrdinalIgnoreCase))"
+                               asp-controller="Tickets"
+                               asp-action="Create">Create Ticket</a>
+                        </li>
+                    }
+                    else if (isSignedIn && isRequester)
+                    {
+                        <li class="nav-item">
+                            <a class="@NavClass(IsActive("Tickets"))"
+                               asp-controller="Tickets"
+                               asp-action="Create">Create Ticket</a>
+                        </li>
+                    }
 
                         <li class="nav-item">
                             <a class="@NavClass(IsActive("Home") && string.Equals(ViewContext.RouteData.Values["action"]?.ToString(), "Privacy", StringComparison.OrdinalIgnoreCase))"

@@ -392,12 +392,100 @@ public class TicketApiService
         public DateTime? UpdatedAt { get; set; }
     }
 
+    private sealed class CreateTicketApiResponse
+    {
+        public Guid Id { get; set; }
+    }
+
     public async Task<List<TicketAssigneeViewModel>> GetActiveITStaffAsync(
         CancellationToken cancellationToken = default)
     {
         return await GetAsync<List<TicketAssigneeViewModel>>(
             "api/employees/it-staff",
             cancellationToken) ?? [];
+    }
+
+    public async Task<List<TicketAssigneeViewModel>> GetActiveEmployeesAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var employees = await GetAsync<List<TicketAssigneeViewModel>>(
+            "api/employees",
+            cancellationToken);
+
+        return employees?
+            .Where(employee => employee.IsActive)
+            .ToList() ?? [];
+    }
+
+    public async Task<Guid> CreateTicketAsync(
+    CreateTicketViewModel model,
+    bool canSelectRequester,
+    CancellationToken cancellationToken = default)
+    {
+        var token = _httpContextAccessor.HttpContext?
+            .Session.GetString("AccessToken");
+
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            throw new UnauthorizedAccessException(
+                "Authentication session has expired.");
+        }
+
+        var url = "api/tickets";
+
+        if (canSelectRequester)
+        {
+            if (!model.RequesterId.HasValue ||
+                model.RequesterId.Value == Guid.Empty)
+            {
+                throw new ArgumentException("Requester is required.");
+            }
+
+            url += $"?requesterId={model.RequesterId.Value}";
+        }
+
+        var requestBody = new
+        {
+            model.Title,
+            model.Description,
+            model.Priority,
+            CategoryId = model.CategoryId!.Value,
+            DepartmentId = model.DepartmentId!.Value
+        };
+
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            url);
+
+        request.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", token);
+
+        request.Content = JsonContent.Create(requestBody);
+
+        using var response = await _httpClient.SendAsync(
+            request,
+            cancellationToken);
+
+        if (response.StatusCode == HttpStatusCode.Unauthorized ||
+            response.StatusCode == HttpStatusCode.Forbidden)
+        {
+            throw new UnauthorizedAccessException(
+                "You are not authorized to create this ticket.");
+        }
+
+        response.EnsureSuccessStatusCode();
+
+        var result = await response.Content.ReadFromJsonAsync<CreateTicketApiResponse>(
+            JsonOptions,
+            cancellationToken);
+
+        if (result is null || result.Id == Guid.Empty)
+        {
+            throw new InvalidOperationException(
+                "API did not return a valid ticket ID.");
+        }
+
+        return result.Id;
     }
 
     public async Task<TicketAssignmentViewModel?> GetAssignmentAsync(

@@ -47,13 +47,14 @@ public class AccountController : Controller
 
             var isAuthorized = result.Roles.Any(role =>
                 role.Equals("Admin", StringComparison.OrdinalIgnoreCase) ||
-                role.Equals("ITStaff", StringComparison.OrdinalIgnoreCase));
+                role.Equals("ITStaff", StringComparison.OrdinalIgnoreCase) ||
+                role.Equals("Requester", StringComparison.OrdinalIgnoreCase));
 
             if (!isAuthorized)
             {
                 ModelState.AddModelError(
                     string.Empty,
-                   "You do not have permission to access the admin portal.");
+                    "Your account does not have a supported role.");
 
                 return View(model);
             }
@@ -73,6 +74,12 @@ public class AccountController : Controller
             HttpContext.Session.SetString(
                 "ExpiresAtUtc",
                 result.ExpiresAtUtc.ToString("O"));
+
+            if (result.Roles.Any(role =>
+                role.Equals("Requester", StringComparison.OrdinalIgnoreCase)))
+            {
+                return RedirectToAction("Create", "Tickets");
+            }
 
             return RedirectToAction("Index", "Dashboard");
         }
