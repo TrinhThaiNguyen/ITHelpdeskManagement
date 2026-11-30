@@ -361,6 +361,9 @@ public class TicketsController : Controller
             ticket.Histories = await _ticketApiService.GetTicketHistoryAsync(
                 id,
                 cancellationToken);
+            ticket.Attachments = await _ticketApiService.GetTicketAttachmentsAsync(
+                id,
+                cancellationToken);
             var assignment = await _ticketApiService.GetAssignmentAsync(
                 id,
                 cancellationToken);
@@ -492,9 +495,9 @@ public class TicketsController : Controller
 
     [HttpGet]
     public async Task<IActionResult> MyTicketAttachmentDownload(
-        Guid id,
-        Guid attachmentId,
-        CancellationToken cancellationToken = default)
+    Guid id,
+    Guid attachmentId,
+    CancellationToken cancellationToken = default)
     {
         if (!IsCreateAuthorized())
         {
@@ -543,6 +546,57 @@ public class TicketsController : Controller
         {
             TempData["ErrorMessage"] = "The attachment download request timed out.";
             return RedirectToAction(nameof(MyTicketDetails), new { id });
+        }
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> TicketAttachmentDownload(
+    Guid id,
+    Guid attachmentId,
+    CancellationToken cancellationToken = default)
+    {
+        if (!IsAuthorized())
+        {
+            return RedirectToAction("Login", "Account");
+        }
+
+        if (id == Guid.Empty || attachmentId == Guid.Empty)
+        {
+            return NotFound();
+        }
+
+        try
+        {
+            var file = await _ticketApiService.DownloadTicketAttachmentAsync(
+                id,
+                attachmentId,
+                cancellationToken);
+
+            return File(file.Content, file.ContentType, file.FileName);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            HttpContext.Session.Clear();
+            return RedirectToAction("Login", "Account");
+        }
+        catch (HttpRequestException ex) when (
+            ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            return NotFound();
+        }
+        catch (HttpRequestException)
+        {
+            TempData["ErrorMessage"] =
+                "Unable to download the attachment. Please try again later.";
+
+            return RedirectToAction(nameof(Details), new { id });
+        }
+        catch (TaskCanceledException)
+        {
+            TempData["ErrorMessage"] =
+                "The attachment download request timed out.";
+
+            return RedirectToAction(nameof(Details), new { id });
         }
     }
 

@@ -82,6 +82,7 @@
             "chat" => "<path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"/>",
             "clock" => "<circle cx=\"12\" cy=\"12\" r=\"10\"/><polyline points=\"12 6 12 12 16 14\"/>",
             "folder" => "<path d=\"M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z\"/>",
+            "paperclip" => "<path d=\"m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48\"/>",
             "users" => "<path d=\"M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M23 21v-2a4 4 0 0 0-3-3.87\"/><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"/>",
             "shield" => "<path d=\"M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z\"/><polyline points=\"9 12 11 14 15 10\"/>",
             "send" => "<line x1=\"22\" y1=\"2\" x2=\"11\" y2=\"13\"/><polygon points=\"22 2 15 22 11 13 2 9 22 2\"/>",
@@ -190,6 +191,59 @@
                     <div class="description-box">@(string.IsNullOrWhiteSpace(Model.Description) ? "No description provided." : Model.Description)</div>
                 </div>
             </section>
+
+            <!-- Attachments -->
+            <section class="td-card">
+                <div class="card-head">
+                    <span class="card-icon sky">@Icon("paperclip")</span>
+                    <h2>Attachments</h2>
+                    <span class="count-chip">@Model.Attachments.Count</span>
+                </div>
+
+                @if (Model.Attachments.Count > 0)
+                {
+                    <div class="attachment-list">
+                        @foreach (var attachment in Model.Attachments.OrderByDescending(x => x.CreatedAt))
+                        {
+                            var extension = System.IO.Path.GetExtension(attachment.FileName)
+                                .TrimStart('.')
+                                .ToUpperInvariant();
+
+                            <div class="attachment-item">
+                                <div class="file-badge">
+                                    @(string.IsNullOrWhiteSpace(extension) ? "FILE" : extension)
+                                </div>
+
+                                <div class="file-info">
+                                    <strong title="@attachment.FileName">
+                                        @attachment.FileName
+                                    </strong>
+                                    <span>
+                                        @attachment.ContentType
+                                        · @((attachment.FileSizeBytes / 1024.0).ToString("N1", inv)) KB
+                                        · @FormatDate(attachment.CreatedAt)
+                                    </span>
+                                </div>
+
+                                <a asp-action="TicketAttachmentDownload"
+                                   asp-controller="Tickets"
+                                   asp-route-id="@Model.Id"
+                                   asp-route-attachmentId="@attachment.Id"
+                                   class="btn-download">
+                                    @Icon("arrow", 14)
+                                    Download
+                                </a>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <p class="field-label">No attachments uploaded.</p>
+                }
+            </section>
+
+
 
             <!-- Comments -->
             <section class="td-card">
