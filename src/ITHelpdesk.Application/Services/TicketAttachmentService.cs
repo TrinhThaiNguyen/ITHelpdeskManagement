@@ -30,16 +30,49 @@ public class TicketAttachmentService : ITicketAttachmentService
         _fileStorageService = fileStorageService;
     }
 
-    public async Task<Guid> UploadAsync(
+    public async Task<IReadOnlyList<TicketAttachmentResponse>> GetByTicketIdAsync(
         Guid ticketId,
-        Stream fileStream,
-        string fileName,
-        string contentType,
-        long fileSizeBytes,
+        Guid? requesterId,
         CancellationToken cancellationToken = default)
     {
-        var ticket = await _ticketRepository.GetByIdAsync(
+        var ticket = requesterId.HasValue
+            ? await _ticketRepository.GetByIdAndRequesterIdAsync(
+                ticketId, requesterId.Value, cancellationToken)
+            : await _ticketRepository.GetByIdAsync(
+                ticketId, cancellationToken);
+
+        if (ticket == null)
+            throw new KeyNotFoundException("Ticket not found.");
+
+        var attachments = await _attachmentRepository.GetByTicketIdAsync(
             ticketId, cancellationToken);
+
+        return attachments.Select(a => new TicketAttachmentResponse
+        {
+            Id = a.Id,
+            TicketId = a.TicketId,
+            FileName = a.FileName,
+            ContentType = a.ContentType,
+            FileSizeBytes = a.FileSizeBytes,
+            CreatedAt = a.CreatedAt
+        }).ToList();
+    }
+
+
+    public async Task<Guid> UploadAsync(
+     Guid ticketId,
+     Stream fileStream,
+     string fileName,
+     string contentType,
+     long fileSizeBytes,
+     Guid? requesterId,
+     CancellationToken cancellationToken = default)
+    {
+        var ticket = requesterId.HasValue
+            ? await _ticketRepository.GetByIdAndRequesterIdAsync(
+                ticketId, requesterId.Value, cancellationToken)
+            : await _ticketRepository.GetByIdAsync(
+                ticketId, cancellationToken);
 
         if (ticket == null)
             throw new KeyNotFoundException("Ticket not found.");
@@ -51,7 +84,8 @@ public class TicketAttachmentService : ITicketAttachmentService
             throw new ArgumentException("File name is required.");
 
         if (fileSizeBytes <= 0 || fileSizeBytes > MaxFileSize)
-            throw new ArgumentException("File size must be between 1 byte and 10 MB.");
+            throw new ArgumentException(
+                "File size must be between 1 byte and 10 MB.");
 
         var extension = Path.GetExtension(fileName).ToLowerInvariant();
 
@@ -61,12 +95,11 @@ public class TicketAttachmentService : ITicketAttachmentService
         var safeFileName = Path.GetFileName(fileName);
 
         if (safeFileName.Length > 255)
-            throw new ArgumentException("File name cannot exceed 255 characters.");
+            throw new ArgumentException(
+                "File name cannot exceed 255 characters.");
 
         string storageKey = await _fileStorageService.SaveFileAsync(
-            fileStream,
-            safeFileName,
-            cancellationToken);
+            fileStream, safeFileName, cancellationToken);
 
         try
         {
@@ -97,43 +130,32 @@ public class TicketAttachmentService : ITicketAttachmentService
         }
     }
 
-    public async Task<IReadOnlyList<TicketAttachmentResponse>> GetByTicketIdAsync(
-        Guid ticketId,
-        CancellationToken cancellationToken = default)
+    public async Task<Stream?> DownloadAsync(
+    Guid ticketId,
+    Guid attachmentId,
+    Guid? requesterId,
+    CancellationToken cancellationToken = default)
     {
-        var ticket = await _ticketRepository.GetByIdAsync(
-            ticketId, cancellationToken);
+        var ticket = requesterId.HasValue
+            ? await _ticketRepository.GetByIdAndRequesterIdAsync(
+                ticketId, requesterId.Value, cancellationToken)
+            : await _ticketRepository.GetByIdAsync(
+                ticketId, cancellationToken);
 
         if (ticket == null)
             throw new KeyNotFoundException("Ticket not found.");
 
-        var attachments = await _attachmentRepository.GetByTicketIdAsync(
-            ticketId, cancellationToken);
-
-        return attachments.Select(a => new TicketAttachmentResponse
-        {
-            Id = a.Id,
-            TicketId = a.TicketId,
-            FileName = a.FileName,
-            ContentType = a.ContentType,
-            FileSizeBytes = a.FileSizeBytes,
-            CreatedAt = a.CreatedAt
-        }).ToList();
-    }
-
-    public async Task<Stream?> DownloadAsync(
-        Guid attachmentId,
-        CancellationToken cancellationToken = default)
-    {
         var attachment = await _attachmentRepository.GetByIdAsync(
             attachmentId, cancellationToken);
 
-        if (attachment == null)
-            throw new KeyNotFoundException("Attachment not found.");
+        if (attachment == null || attachment.TicketId != ticketId)
+            throw new KeyNotFoundException(
+                "Attachment not found in this ticket.");
 
         return await _fileStorageService.GetFileAsync(
             attachment.StorageKey, cancellationToken);
     }
+
 
     public async Task DeleteAsync(
         Guid attachmentId,

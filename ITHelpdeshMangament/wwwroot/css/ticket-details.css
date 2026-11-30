@@ -818,6 +818,160 @@
     width: 100%;
 }
 
+/* ---------- Status hint (requester view) ---------- */
+.status-hint {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-top: 20px;
+    padding: 14px 18px;
+    border: 1px solid #c7d2fe;
+    border-radius: 14px;
+    background: #eef2ff;
+    color: #3730a3;
+    font-size: 0.9rem;
+}
+
+    .status-hint svg {
+        flex-shrink: 0;
+        margin-top: 2px;
+        color: #4f46e5;
+    }
+
+    .status-hint p {
+        margin: 0;
+    }
+
+/* ---------- Conversation (requester view) ---------- */
+.conversation .conv-intro {
+    margin: -6px 0 18px;
+    font-size: 0.88rem;
+    color: #6b7280;
+}
+
+.conversation .comments-list {
+    max-height: 420px;
+    overflow-y: auto;
+    margin: 0 0 20px;
+    padding: 0 4px 0 0;
+    border-top: 0;
+}
+
+.conversation .comment-meta {
+    justify-content: space-between;
+}
+
+    .conversation .comment-meta strong {
+        font-size: 0.84rem;
+        color: #111827;
+    }
+
+.conversation .comment-form {
+    padding-top: 20px;
+    border-top: 1px solid #eef0f4;
+}
+
+.char-count {
+    font-size: 0.78rem;
+    color: #9ca3af;
+}
+
+.btn-gradient:disabled {
+    opacity: 0.7;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* ---------- Attachments ---------- */
+.attachment-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.attachment-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 14px;
+    border: 1px solid #eef0f4;
+    border-radius: 14px;
+    background: #f9fafb;
+    transition: border-color 0.15s, background 0.15s;
+}
+
+    .attachment-item:hover {
+        border-color: #c7d2fe;
+        background: #f5f3ff;
+    }
+
+.file-badge {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    color: #4f46e5;
+    background: #eef2ff;
+}
+
+.file-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+    .file-info strong {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 0.9rem;
+        color: #111827;
+    }
+
+    .file-info span {
+        font-size: 0.78rem;
+        color: #9ca3af;
+    }
+
+.btn-download {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    padding: 8px 14px;
+    border: 1.5px solid #e0e7ff;
+    border-radius: 10px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #4f46e5;
+    background: #fff;
+    text-decoration: none;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+    .btn-download:hover {
+        color: #fff;
+        border-color: transparent;
+        background: linear-gradient(135deg, #4f46e5, #7c3aed);
+    }
+
+@media (max-width: 575.98px) {
+    .attachment-item {
+        flex-wrap: wrap;
+    }
+
+    .btn-download {
+        width: 100%;
+        justify-content: center;
+    }
+}
+
 @media (max-width: 991.98px) {
     .td-grid {
         grid-template-columns: minmax(0, 1fr);

@@ -78,7 +78,7 @@ public class AccountController : Controller
             if (result.Roles.Any(role =>
                 role.Equals("Requester", StringComparison.OrdinalIgnoreCase)))
             {
-                return RedirectToAction("Create", "Tickets");
+                return RedirectToAction("MyTickets", "Tickets");
             }
 
             return RedirectToAction("Index", "Dashboard");

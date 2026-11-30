@@ -409,6 +409,21 @@ public class TicketsController : ControllerBase
         if (file == null || file.Length == 0)
             return BadRequest("Please select a file.");
 
+        Guid? requesterId = null;
+
+        if (User.IsInRole("Requester"))
+        {
+            var employeeIdClaim = User.FindFirst("employee_id")?.Value;
+
+            if (!Guid.TryParse(employeeIdClaim, out var employeeId)
+                || employeeId == Guid.Empty)
+            {
+                return Forbid();
+            }
+
+            requesterId = employeeId;
+        }
+
         try
         {
             await using var stream = file.OpenReadStream();
@@ -419,6 +434,7 @@ public class TicketsController : ControllerBase
                 file.FileName,
                 file.ContentType,
                 file.Length,
+                requesterId,
                 cancellationToken);
 
             return CreatedAtAction(
@@ -439,13 +455,30 @@ public class TicketsController : ControllerBase
     [HttpGet("{id:guid}/attachments")]
     [Authorize(Roles = "Admin,ITStaff,Requester")]
     public async Task<IActionResult> GetAttachments(
-        Guid id,
-        CancellationToken cancellationToken)
+    Guid id,
+    CancellationToken cancellationToken)
     {
+        Guid? requesterId = null;
+
+        if (User.IsInRole("Requester"))
+        {
+            var employeeIdClaim = User.FindFirst("employee_id")?.Value;
+
+            if (!Guid.TryParse(employeeIdClaim, out var employeeId)
+                || employeeId == Guid.Empty)
+            {
+                return Forbid();
+            }
+
+            requesterId = employeeId;
+        }
+
         try
         {
             var attachments = await _attachmentService.GetByTicketIdAsync(
-                id, cancellationToken);
+                id,
+                requesterId,
+                cancellationToken);
 
             return Ok(attachments);
         }
@@ -458,27 +491,48 @@ public class TicketsController : ControllerBase
     [HttpGet("{id:guid}/attachments/{attachmentId:guid}/download")]
     [Authorize(Roles = "Admin,ITStaff,Requester")]
     public async Task<IActionResult> DownloadAttachment(
-        Guid id,
-        Guid attachmentId,
-        CancellationToken cancellationToken)
+    Guid id,
+    Guid attachmentId,
+    CancellationToken cancellationToken)
     {
+        Guid? requesterId = null;
+
+        if (User.IsInRole("Requester"))
+        {
+            var employeeIdClaim = User.FindFirst("employee_id")?.Value;
+
+            if (!Guid.TryParse(employeeIdClaim, out var employeeId)
+                || employeeId == Guid.Empty)
+            {
+                return Forbid();
+            }
+
+            requesterId = employeeId;
+        }
+
         try
         {
+            // Lấy metadata sau khi kiểm tra quyền sở hữu Ticket
+            var attachments = await _attachmentService.GetByTicketIdAsync(
+                id,
+                requesterId,
+                cancellationToken);
+
+            var attachment = attachments.FirstOrDefault(
+                a => a.Id == attachmentId);
+
+            if (attachment == null)
+                return NotFound("Attachment not found in this ticket.");
+
+            // DownloadAsync tiếp tục xác thực quyền và quan hệ attachment
             var stream = await _attachmentService.DownloadAsync(
-                attachmentId, cancellationToken);
+                id,
+                attachmentId,
+                requesterId,
+                cancellationToken);
 
             if (stream == null)
                 return NotFound("File not found on storage.");
-
-            var attachment = (await _attachmentService.GetByTicketIdAsync(
-                id, cancellationToken))
-                .FirstOrDefault(a => a.Id == attachmentId);
-
-            if (attachment == null)
-            {
-                await stream.DisposeAsync();
-                return NotFound("Attachment does not belong to this ticket.");
-            }
 
             return File(
                 stream,
@@ -502,7 +556,9 @@ public class TicketsController : ControllerBase
         {
             // Kiểm tra attachment có thuộc Ticket này không
             var attachments = await _attachmentService.GetByTicketIdAsync(
-                id, cancellationToken);
+                id,
+                null,
+                cancellationToken);
 
             var attachment = attachments.FirstOrDefault(
                 a => a.Id == attachmentId);

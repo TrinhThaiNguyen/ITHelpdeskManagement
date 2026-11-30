@@ -27,6 +27,13 @@
         top: -120px;
         border-radius: 50%;
         background: rgba(255, 255, 255, 0.1);
+        pointer-events: none;
+    }
+
+    /* Keep header content above the decorative circle so buttons stay clickable */
+    .tk-header > * {
+        position: relative;
+        z-index: 1;
     }
 
     .tk-header h2 {
@@ -442,6 +449,43 @@
     .page-btn.disabled {
         pointer-events: none;
         opacity: 0.45;
+    }
+
+/* ---------- Status tabs ---------- */
+.status-tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 6px;
+    margin: 20px 0 12px;
+    padding: 5px;
+    overflow-x: auto;
+    border: 1px solid #eef0f4;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 6px 18px -10px rgba(17, 24, 39, 0.15);
+}
+
+.status-tab {
+    flex-shrink: 0;
+    padding: 8px 16px;
+    border-radius: 10px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #6b7280;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background 0.15s, color 0.15s;
+}
+
+    .status-tab:hover {
+        color: #4f46e5;
+        background: #f5f3ff;
+    }
+
+    .status-tab.active {
+        color: #fff;
+        background: linear-gradient(135deg, #4f46e5, #7c3aed);
+        box-shadow: 0 8px 16px -10px rgba(79, 70, 229, 0.8);
     }
 
 @media (max-width: 575.98px) {

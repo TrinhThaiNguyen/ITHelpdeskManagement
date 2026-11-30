@@ -42,6 +42,9 @@ public class TicketDetailsViewModel
     public List<TicketCommentViewModel> Comments { get; set; } = [];
 
     public List<TicketHistoryViewModel> Histories { get; set; } = [];
+
+    public List<TicketAttachmentViewModel> Attachments { get; set; } = [];
+
 }
 
 public class TicketSlaDetailsViewModel

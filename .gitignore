@@ -9,3 +9,6 @@
 
 # Development configuration
 **/appsettings.Development.json
+
+# Uploaded files (runtime storage)
+**/App_Data/

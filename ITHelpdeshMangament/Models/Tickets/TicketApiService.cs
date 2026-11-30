@@ -47,6 +47,11 @@ public class TicketApiService
             query.Add($"status={filters.Status.Value}");
         }
 
+        if (filters.Priority.HasValue)
+        {
+            query.Add($"priority={filters.Priority.Value}");
+        }
+
         if (filters.DepartmentId.HasValue)
         {
             query.Add($"departmentId={filters.DepartmentId.Value}");
@@ -197,6 +202,80 @@ public class TicketApiService
         }
 
         response.EnsureSuccessStatusCode();
+    }
+
+
+    public async Task<List<TicketAttachmentViewModel>> GetTicketAttachmentsAsync(
+        Guid ticketId,
+        CancellationToken cancellationToken = default)
+    {
+        if (ticketId == Guid.Empty)
+        {
+            throw new ArgumentException(
+                "Ticket ID cannot be empty.",
+                nameof(ticketId));
+        }
+
+        return await GetAsync<List<TicketAttachmentViewModel>>(
+            $"api/tickets/{ticketId}/attachments",
+            cancellationToken) ?? [];
+    }
+
+
+    public async Task<(byte[] Content, string ContentType, string FileName)>
+        DownloadTicketAttachmentAsync(
+            Guid ticketId,
+            Guid attachmentId,
+            CancellationToken cancellationToken = default)
+    {
+        if (ticketId == Guid.Empty || attachmentId == Guid.Empty)
+        {
+            throw new ArgumentException("Ticket ID and Attachment ID are required.");
+        }
+
+        var token = _httpContextAccessor.HttpContext?
+            .Session.GetString("AccessToken");
+
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            throw new UnauthorizedAccessException(
+                "Authentication session has expired.");
+        }
+
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"api/tickets/{ticketId}/attachments/{attachmentId}/download");
+
+        request.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", token);
+
+        using var response = await _httpClient.SendAsync(
+            request,
+            HttpCompletionOption.ResponseHeadersRead,
+            cancellationToken);
+
+        if (response.StatusCode == HttpStatusCode.Unauthorized ||
+            response.StatusCode == HttpStatusCode.Forbidden)
+        {
+            throw new UnauthorizedAccessException(
+                "You are not authorized to download this attachment.");
+        }
+
+        response.EnsureSuccessStatusCode();
+
+        var content = await response.Content.ReadAsByteArrayAsync(
+            cancellationToken);
+
+        var contentType = response.Content.Headers.ContentType?.MediaType
+            ?? "application/octet-stream";
+
+        var fileName = response.Content.Headers.ContentDisposition?.FileNameStar
+            ?? response.Content.Headers.ContentDisposition?.FileName
+            ?? "attachment";
+
+        fileName = fileName.Trim('"');
+
+        return (content, contentType, fileName);
     }
 
 

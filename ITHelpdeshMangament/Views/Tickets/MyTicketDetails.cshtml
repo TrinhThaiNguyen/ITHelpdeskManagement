@@ -1,0 +1,503 @@
+﻿@model ITHelpdeshMangament.Models.Tickets.TicketDetailsViewModel
+
+@{
+    ViewData["Title"] = "My Ticket Details";
+
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+
+    string GetStatusLabel(int status) => status switch
+    {
+        1 => "New",
+        2 => "Open",
+        3 => "In Progress",
+        4 => "Pending",
+        5 => "Resolved",
+        6 => "Closed",
+        _ => "Unknown"
+    };
+
+    string GetPriorityLabel(int priority) => priority switch
+    {
+        1 => "Low",
+        2 => "Medium",
+        3 => "High",
+        4 => "Critical",
+        _ => "Unknown"
+    };
+
+    string FormatDate(DateTime? date) =>
+        date.HasValue
+            ? date.Value.ToLocalTime().ToString("MMM dd, yyyy, HH:mm", inv)
+            : "Not available";
+
+    var statusClass = Model.Status switch
+    {
+        1 => "st-new",
+        2 => "st-open",
+        3 => "st-progress",
+        4 => "st-pending",
+        5 => "st-resolved",
+        6 => "st-closed",
+        _ => "st-pending"
+    };
+
+    var priorityClass = Model.Priority switch
+    {
+        1 => "pr-low",
+        2 => "pr-medium",
+        3 => "pr-high",
+        4 => "pr-critical",
+        _ => "pr-medium"
+    };
+
+    string StatusHint(int status) => status switch
+    {
+        1 => "Your request has been received and is waiting to be reviewed by the IT team.",
+        2 => "Your request has been reviewed and is waiting for an IT specialist to start work.",
+        3 => "An IT specialist is currently working on your request.",
+        4 => "Work is on hold while we wait for additional information or an external dependency.",
+        5 => "Your issue has been resolved. Please confirm everything works as expected.",
+        6 => "This ticket is closed. Create a new ticket if the issue comes back.",
+        _ => string.Empty
+    };
+
+    Microsoft.AspNetCore.Html.IHtmlContent Icon(string name, int size = 18)
+    {
+        var path = name switch
+        {
+            "back" => "<line x1=\"19\" y1=\"12\" x2=\"5\" y2=\"12\"/><polyline points=\"12 19 5 12 12 5\"/>",
+            "ticket" => "<path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z\"/><path d=\"M13 5v2M13 17v2M13 11v2\"/>",
+            "folder" => "<path d=\"M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z\"/>",
+            "user" => "<path d=\"M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2\"/><circle cx=\"12\" cy=\"7\" r=\"4\"/>",
+            "clock" => "<circle cx=\"12\" cy=\"12\" r=\"10\"/><polyline points=\"12 6 12 12 16 14\"/>",
+            "shield" => "<path d=\"M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z\"/><polyline points=\"9 12 11 14 15 10\"/>",
+            "check" => "<polyline points=\"20 6 9 17 4 12\"/>",
+            "info" => "<circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"12\" y1=\"16\" x2=\"12\" y2=\"12\"/><line x1=\"12\" y1=\"8\" x2=\"12.01\" y2=\"8\"/>",
+            "chat" => "<path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"/>",
+            "send" => "<line x1=\"22\" y1=\"2\" x2=\"11\" y2=\"13\"/><polygon points=\"22 2 15 22 11 13 2 9 22 2\"/>",
+            "paperclip" => "<path d=\"M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48\"/>",
+            "download" => "<path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><polyline points=\"7 10 12 15 17 10\"/><line x1=\"12\" y1=\"15\" x2=\"12\" y2=\"3\"/>",
+            "activity" => "<polyline points=\"22 12 18 12 15 21 9 3 6 12 2 12\"/>",
+            "arrow" => "<line x1=\"5\" y1=\"12\" x2=\"19\" y2=\"12\"/><polyline points=\"12 5 19 12 12 19\"/>",
+            "alert" => "<circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"12\" y1=\"8\" x2=\"12\" y2=\"12\"/><line x1=\"12\" y1=\"16\" x2=\"12.01\" y2=\"16\"/>",
+            _ => string.Empty
+        };
+
+        return Html.Raw($"<svg width=\"{size}\" height=\"{size}\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">{path}</svg>");
+    }
+
+    string FormatSize(long bytes) =>
+        bytes >= 1024 * 1024
+            ? $"{(bytes / 1048576.0).ToString("N1", inv)} MB"
+            : $"{(bytes / 1024.0).ToString("N1", inv)} KB";
+
+    string FileExtension(string? fileName)
+    {
+        var ext = System.IO.Path.GetExtension(fileName ?? string.Empty).TrimStart('.');
+        return string.IsNullOrWhiteSpace(ext) ? "FILE" : ext.ToUpperInvariant();
+    }
+
+    var assigneeInitial = string.IsNullOrWhiteSpace(Model.AssigneeName)
+        ? "?"
+        : Model.AssigneeName.Trim()[0].ToString().ToUpperInvariant();
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/ticket-details.css" asp-append-version="true" />
+}
+
+<div class="td-page">
+    <div class="td-header d-flex flex-wrap justify-content-between align-items-end gap-3">
+        <div>
+            <a asp-action="MyTickets" class="back-link">
+                @Icon("back", 14)
+                Back to My Tickets
+            </a>
+
+            <h1>My Ticket Details</h1>
+
+            <div class="ticket-ref">
+                Ticket ID <code>@Model.Id</code>
+            </div>
+        </div>
+
+        <div class="header-actions">
+            <span class="pill @statusClass">@GetStatusLabel(Model.Status)</span>
+            <span class="pill @priorityClass">@GetPriorityLabel(Model.Priority)</span>
+        </div>
+    </div>
+
+    @if (TempData["SuccessMessage"] is string successMessage)
+    {
+        <div class="notice notice-success alert alert-dismissible fade show" role="alert">
+            @Icon("check", 20)
+            <div class="notice-body">@successMessage</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    @if (TempData["ErrorMessage"] is string errorMessage)
+    {
+        <div class="notice notice-error alert alert-dismissible fade show" role="alert">
+            @Icon("alert", 20)
+            <div class="notice-body">@errorMessage</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    <div class="status-hint">
+        @Icon("info", 18)
+        <p><strong>@GetStatusLabel(Model.Status):</strong> @StatusHint(Model.Status)</p>
+    </div>
+
+    <div class="stepper" aria-label="Ticket lifecycle">
+        @for (var step = 1; step <= 6; step++)
+        {
+            var stepClass = step < Model.Status ? "done" : step == Model.Status ? "current" : "";
+
+            <div class="step @stepClass">
+                <div class="step-dot">
+                    @if (step < Model.Status)
+                    {
+                        @Icon("check", 14)
+                    }
+                    else
+                    {
+                        @step
+                    }
+                </div>
+                <div class="step-label">@GetStatusLabel(step)</div>
+            </div>
+        }
+    </div>
+
+    <div class="td-grid">
+        <div class="td-col">
+            <section class="td-card">
+                <div class="card-head">
+                    <span class="card-icon">@Icon("ticket")</span>
+                    <h2>Ticket Information</h2>
+                </div>
+
+                <h3 class="ticket-title">@Model.Title</h3>
+
+                <div class="field">
+                    <span class="field-label">Description</span>
+                    <div class="description-box">
+                        @(string.IsNullOrWhiteSpace(Model.Description)
+                            ? "No description provided."
+                            : Model.Description)
+                    </div>
+                </div>
+            </section>
+
+            <!-- Conversation -->
+            <section class="td-card conversation">
+                <div class="card-head">
+                    <span class="card-icon sky">@Icon("chat")</span>
+                    <h2>Conversation</h2>
+                    <span class="count-chip">@Model.Comments.Count</span>
+                </div>
+
+                <p class="conv-intro">
+                    Communicate with the IT team about your ticket. Your messages are visible to the IT team.
+                </p>
+
+                <div class="comments-list">
+                    @if (Model.Comments.Count == 0)
+                    {
+                        <p class="empty-section">No messages yet. Start the conversation with the IT team.</p>
+                    }
+                    else
+                    {
+                        foreach (var comment in Model.Comments.OrderBy(c => c.CreatedAt))
+                        {
+                            <article class="comment-item @(comment.IsInternal ? "internal" : "")">
+                                <div class="comment-meta">
+                                    <strong>@(comment.IsInternal ? "IT Staff" : "Conversation")</strong>
+                                    <span>@FormatDate(comment.CreatedAt)</span>
+                                </div>
+
+                                <p class="comment-content">@comment.Content</p>
+                            </article>
+                        }
+                    }
+                </div>
+
+                <form asp-action="MyTicketDetailsComment"
+                      asp-controller="Tickets"
+                      asp-route-id="@Model.Id"
+                      method="post"
+                      class="comment-form"
+                      id="conversationForm">
+
+                    <div class="field">
+                        <label for="content" class="field-label">Add a comment</label>
+                        <textarea id="content"
+                                  name="content"
+                                  rows="4"
+                                  maxlength="4000"
+                                  placeholder="Write your message to the IT team..."
+                                  required></textarea>
+                    </div>
+
+                    <div class="comment-form-footer">
+                        <span class="char-count"><span id="charCount">0</span> / 4000</span>
+
+                        <button type="submit" class="btn-gradient" id="sendButton">
+                            @Icon("send", 16)
+                            <span class="btn-text">Send Comment</span>
+                        </button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Attachments -->
+            <section class="td-card">
+                <div class="card-head">
+                    <span class="card-icon amber">@Icon("paperclip")</span>
+                    <h2>Attachments</h2>
+                    <span class="count-chip">@Model.Attachments.Count</span>
+                </div>
+
+                @if (Model.Attachments.Count == 0)
+                {
+                    <p class="empty-section">No attachments available.</p>
+                }
+                else
+                {
+                    <div class="attachment-list">
+                        @foreach (var attachment in Model.Attachments.OrderByDescending(a => a.CreatedAt))
+                        {
+                            <div class="attachment-item">
+                                <span class="file-badge">@FileExtension(attachment.FileName)</span>
+
+                                <div class="file-info">
+                                    <strong title="@attachment.FileName">@attachment.FileName</strong>
+                                    <span>@FormatSize(attachment.FileSizeBytes) &middot; @FormatDate(attachment.CreatedAt)</span>
+                                </div>
+
+                                <a asp-controller="Tickets"
+                                   asp-action="MyTicketAttachmentDownload"
+                                   asp-route-id="@Model.Id"
+                                   asp-route-attachmentId="@attachment.Id"
+                                   class="btn-download"
+                                   title="Download @attachment.FileName">
+                                    @Icon("download", 15)
+                                    Download
+                                </a>
+                            </div>
+                        }
+                    </div>
+                }
+            </section>
+
+            <!-- Ticket history -->
+            <section class="td-card">
+                <div class="card-head">
+                    <span class="card-icon violet">@Icon("activity")</span>
+                    <h2>Ticket History</h2>
+                    <span class="count-chip">@Model.Histories.Count</span>
+                </div>
+
+                @if (Model.Histories.Count == 0)
+                {
+                    <p class="empty-section">No history available.</p>
+                }
+                else
+                {
+                    <div class="history-list">
+                        @foreach (var history in Model.Histories.OrderByDescending(h => h.CreatedAt))
+                        {
+                            <article class="history-item">
+                                <div class="history-marker"></div>
+
+                                <div class="history-content">
+                                    <div class="history-meta">
+                                        <strong>@history.Action</strong>
+                                        <span>@FormatDate(history.CreatedAt)</span>
+                                    </div>
+
+                                    <p class="history-actor">By @(history.ChangedBy ?? "System")</p>
+
+                                    @if (!string.IsNullOrWhiteSpace(history.OldValueDisplay) ||
+                                         !string.IsNullOrWhiteSpace(history.NewValueDisplay))
+                                    {
+                                        <div class="history-change">
+                                            @if (!string.IsNullOrWhiteSpace(history.OldValueDisplay))
+                                            {
+                                                <span class="change-chip old">@history.OldValueDisplay</span>
+                                            }
+
+                                            @if (!string.IsNullOrWhiteSpace(history.OldValueDisplay) &&
+                                                 !string.IsNullOrWhiteSpace(history.NewValueDisplay))
+                                            {
+                                                <span class="change-arrow">@Icon("arrow", 14)</span>
+                                            }
+
+                                            @if (!string.IsNullOrWhiteSpace(history.NewValueDisplay))
+                                            {
+                                                <span class="change-chip new">@history.NewValueDisplay</span>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                            </article>
+                        }
+                    </div>
+                }
+            </section>
+
+        </div>
+
+        <aside class="td-col">
+            <section class="td-card">
+                <div class="card-head">
+                    <span class="card-icon amber">@Icon("folder")</span>
+                    <h2>Classification</h2>
+                </div>
+
+                <div class="field">
+                    <span class="field-label">Category</span>
+                    <p class="field-value">@Model.CategoryName</p>
+                </div>
+
+                <div class="field">
+                    <span class="field-label">Department</span>
+                    <p class="field-value">@Model.DepartmentName</p>
+                </div>
+            </section>
+
+            <section class="td-card">
+                <div class="card-head">
+                    <span class="card-icon sky">@Icon("user")</span>
+                    <h2>Assigned IT Staff</h2>
+                </div>
+
+                @if (Model.AssigneeId is null)
+                {
+                    <span class="pill pill-muted">Not assigned yet</span>
+                }
+                else
+                {
+                    <div class="assignee">
+                        <span class="avatar">@assigneeInitial</span>
+                        <div class="assignee-info">
+                            <strong>@Model.AssigneeName</strong>
+                            @if (Model.AssignedAt.HasValue)
+                            {
+                                <small>Assigned @FormatDate(Model.AssignedAt)</small>
+                            }
+                        </div>
+                    </div>
+                }
+            </section>
+
+            <section class="td-card">
+                <div class="card-head">
+                    <span class="card-icon violet">@Icon("clock")</span>
+                    <h2>Timeline</h2>
+                </div>
+
+                <div class="field">
+                    <span class="field-label">Created At</span>
+                    <p class="field-value">@FormatDate(Model.CreatedAt)</p>
+                </div>
+
+                <div class="field">
+                    <span class="field-label">Last Updated</span>
+                    <p class="field-value">@FormatDate(Model.UpdatedAt)</p>
+                </div>
+            </section>
+
+            <section class="td-card">
+                <div class="card-head">
+                    <span class="card-icon green">@Icon("shield")</span>
+                    <h2>SLA Information</h2>
+                </div>
+
+                @if (Model.Sla is not null)
+                {
+                    var nowUtc = DateTime.UtcNow;
+                    var isCompleted = Model.Status == 5 || Model.Status == 6;
+
+                    var responseCompleted = Model.Sla.FirstResponseAt.HasValue;
+                    var responseBreached = Model.Sla.ResponseBreached ||
+                        (!responseCompleted &&
+                         (Model.Sla.ResponseDeadline < nowUtc || isCompleted));
+
+                    var resolutionCompleted = Model.Sla.ResolvedAt.HasValue;
+                    var resolutionBreached = Model.Sla.ResolutionBreached ||
+                        (!resolutionCompleted &&
+                         Model.Sla.ResolutionDeadline < nowUtc &&
+                         !isCompleted);
+
+                    <div class="sla-policy">
+                        <span>SLA Policy</span>
+                        <strong>@Model.Sla.SlaPolicyName</strong>
+                    </div>
+
+                    <div class="sla-item">
+                        <span class="field-label">Response Deadline</span>
+                        <p class="field-value">@FormatDate(Model.Sla.ResponseDeadline)</p>
+                        <span class="sla-result @(responseBreached ? "sla-breached" : "sla-normal")">
+                            @(responseCompleted
+                                ? (responseBreached ? "Completed late" : "Met")
+                                : (responseBreached ? "Breached" : "Within SLA"))
+                        </span>
+                    </div>
+
+                    <div class="sla-item">
+                        <span class="field-label">Resolution Deadline</span>
+                        <p class="field-value">@FormatDate(Model.Sla.ResolutionDeadline)</p>
+                        <span class="sla-result @(resolutionBreached ? "sla-breached" : "sla-normal")">
+                            @(resolutionCompleted
+                                ? (resolutionBreached ? "Completed late" : "Met")
+                                : (resolutionBreached
+                                    ? "Breached"
+                                    : isCompleted
+                                        ? "Completed (time unavailable)"
+                                        : "Within SLA"))
+                        </span>
+                    </div>
+
+                    <div class="sla-item">
+                        <span class="field-label">First Response At</span>
+                        <p class="field-value">@FormatDate(Model.Sla.FirstResponseAt)</p>
+                    </div>
+
+                    <div class="sla-item">
+                        <span class="field-label">Resolved At</span>
+                        <p class="field-value">@FormatDate(Model.Sla.ResolvedAt)</p>
+                    </div>
+                }
+                else
+                {
+                    <p class="empty-section">No SLA information available.</p>
+                }
+            </section>
+        </aside>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var form = document.getElementById('conversationForm');
+            var area = document.getElementById('content');
+            var count = document.getElementById('charCount');
+            var button = document.getElementById('sendButton');
+            if (!form || !area) return;
+
+            area.addEventListener('input', function () {
+                count.textContent = area.value.length;
+            });
+
+            form.addEventListener('submit', function () {
+                if (!area.value.trim()) return;
+                button.disabled = true;
+                button.querySelector('.btn-text').textContent = 'Sending...';
+            });
+        })();
+    </script>
+}

@@ -3,6 +3,7 @@ using ITHelpdeshMangament.Models.Tickets;
 using ITHelpdeshMangament.Services.Tickets;
 using Microsoft.AspNetCore.Mvc;
 using System.Globalization;
+using System.Net;
 
 namespace ITHelpdeshMangament.Controllers;
 
@@ -263,6 +264,70 @@ public class TicketsController : Controller
         }
     }
 
+    [HttpGet]
+    public async Task<IActionResult> MyTickets(
+        string? searchTerm,
+        int? status,
+        int? priority,
+        int pageNumber = 1,
+        int pageSize = 10,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsCreateAuthorized())
+        {
+            return RedirectToAction("Login", "Account");
+        }
+
+        var roles = HttpContext.Session.GetString("Roles") ?? string.Empty;
+
+        var isRequester = roles
+            .Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Any(role =>
+                role.Equals("Requester", StringComparison.OrdinalIgnoreCase));
+
+        if (!isRequester)
+        {
+            return Forbid();
+        }
+
+        var filters = new TicketListViewModel
+        {
+            SearchTerm = searchTerm,
+            Status = status,
+            Priority = priority,
+            PageNumber = Math.Max(1, pageNumber),
+            PageSize = Math.Clamp(pageSize, 5, 50)
+        };
+
+        try
+        {
+            var result = await _ticketApiService.GetTicketsAsync(
+                filters,
+                cancellationToken);
+
+            return View(result);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            HttpContext.Session.Clear();
+            return RedirectToAction("Login", "Account");
+        }
+        catch (HttpRequestException)
+        {
+            TempData["ErrorMessage"] =
+                "Unable to load your tickets. Please try again later.";
+
+            return View(filters);
+        }
+        catch (TaskCanceledException)
+        {
+            TempData["ErrorMessage"] =
+                "The ticket service request timed out.";
+
+            return View(filters);
+        }
+    }
+
 
     public async Task<IActionResult> Details(
         Guid id,
@@ -350,6 +415,211 @@ public class TicketsController : Controller
         }
     }
 
+    [HttpGet]
+    public async Task<IActionResult> MyTicketDetails(
+    Guid id,
+    CancellationToken cancellationToken = default)
+    {
+        if (!IsCreateAuthorized())
+        {
+            return RedirectToAction("Login", "Account");
+        }
+
+        var roles = HttpContext.Session.GetString("Roles") ?? string.Empty;
+
+        var isRequester = roles
+            .Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Any(role =>
+                role.Equals("Requester", StringComparison.OrdinalIgnoreCase));
+
+        if (!isRequester)
+        {
+            return Forbid();
+        }
+
+        if (id == Guid.Empty)
+        {
+            return NotFound();
+        }
+
+        try
+        {
+            var ticket = await _ticketApiService.GetTicketByIdAsync(
+                id,
+                cancellationToken);
+
+            if (ticket is null)
+            {
+                return NotFound();
+            }
+
+            ticket.Comments = await _ticketApiService.GetTicketCommentsAsync(
+                id, cancellationToken);
+
+            ticket.Histories = await _ticketApiService.GetTicketHistoryAsync(
+                id, cancellationToken);
+
+            ticket.Attachments = await _ticketApiService.GetTicketAttachmentsAsync(
+                id, cancellationToken);
+
+            return View(ticket);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            HttpContext.Session.Clear();
+            return RedirectToAction("Login", "Account");
+        }
+        catch (HttpRequestException ex)
+            when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            return NotFound();
+        }
+        catch (HttpRequestException)
+        {
+            TempData["ErrorMessage"] =
+                "Unable to load ticket details. Please try again later.";
+
+            return RedirectToAction(nameof(MyTickets));
+        }
+        catch (TaskCanceledException)
+        {
+            TempData["ErrorMessage"] =
+                "The ticket service request timed out.";
+
+            return RedirectToAction(nameof(MyTickets));
+        }
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> MyTicketAttachmentDownload(
+        Guid id,
+        Guid attachmentId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsCreateAuthorized())
+        {
+            return RedirectToAction("Login", "Account");
+        }
+
+        var roles = HttpContext.Session.GetString("Roles") ?? string.Empty;
+        var isRequester = roles.Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Any(role => role.Equals("Requester", StringComparison.OrdinalIgnoreCase));
+
+        if (!isRequester)
+        {
+            return Forbid();
+        }
+
+        if (id == Guid.Empty || attachmentId == Guid.Empty)
+        {
+            return NotFound();
+        }
+
+        try
+        {
+            var file = await _ticketApiService.DownloadTicketAttachmentAsync(
+                id,
+                attachmentId,
+                cancellationToken);
+
+            return File(file.Content, file.ContentType, file.FileName);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            HttpContext.Session.Clear();
+            return RedirectToAction("Login", "Account");
+        }
+        catch (HttpRequestException ex) when (
+            ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            return NotFound();
+        }
+        catch (HttpRequestException)
+        {
+            TempData["ErrorMessage"] = "Unable to download the attachment. Please try again later.";
+            return RedirectToAction(nameof(MyTicketDetails), new { id });
+        }
+        catch (TaskCanceledException)
+        {
+            TempData["ErrorMessage"] = "The attachment download request timed out.";
+            return RedirectToAction(nameof(MyTicketDetails), new { id });
+        }
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> MyTicketDetailsComment(
+        Guid id,
+        string content,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsCreateAuthorized())
+        {
+            return RedirectToAction("Login", "Account");
+        }
+
+        var roles = HttpContext.Session.GetString("Roles") ?? string.Empty;
+
+        var isRequester = roles
+            .Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Any(role =>
+                role.Equals("Requester", StringComparison.OrdinalIgnoreCase));
+
+        if (!isRequester)
+        {
+            return Forbid();
+        }
+
+        if (id == Guid.Empty)
+        {
+            return NotFound();
+        }
+
+        if (string.IsNullOrWhiteSpace(content))
+        {
+            TempData["ErrorMessage"] = "Comment content is required.";
+            return RedirectToAction(nameof(MyTicketDetails), new { id });
+        }
+
+        if (content.Length > 4000)
+        {
+            TempData["ErrorMessage"] = "Comment cannot exceed 4000 characters.";
+            return RedirectToAction(nameof(MyTicketDetails), new { id });
+        }
+
+        try
+        {
+            await _ticketApiService.AddTicketCommentAsync(
+                id,
+                content,
+                isInternal: false,
+                cancellationToken);
+
+            TempData["SuccessMessage"] = "Your comment has been sent.";
+        }
+        catch (UnauthorizedAccessException)
+        {
+            HttpContext.Session.Clear();
+            return RedirectToAction("Login", "Account");
+        }
+        catch (HttpRequestException ex)
+            when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            return NotFound();
+        }
+        catch (HttpRequestException)
+        {
+            TempData["ErrorMessage"] =
+                "Unable to send your comment. Please try again.";
+        }
+        catch (TaskCanceledException)
+        {
+            TempData["ErrorMessage"] =
+                "The comment service request timed out.";
+        }
+
+        return RedirectToAction(nameof(MyTicketDetails), new { id });
+    }
 
     [HttpGet]
     public async Task<IActionResult> Edit(
