@@ -693,12 +693,20 @@ public class TicketsController : Controller
         try
         {
             var ticket = await _ticketApiService.GetTicketByIdAsync(
-                id,
-                cancellationToken);
+              id,
+              cancellationToken);
 
             if (ticket is null)
             {
                 return NotFound();
+            }
+
+            if (ticket.Status is 5 or 6)
+            {
+                TempData["ErrorMessage"] =
+                    "Resolved or closed tickets cannot be Edited. Please reopen the ticket first.";
+
+                return RedirectToAction(nameof(Details), new { id });
             }
 
             var model = new EditTicketViewModel
@@ -779,10 +787,17 @@ public class TicketsController : Controller
             HttpContext.Session.Clear();
             return RedirectToAction("Login", "Account");
         }
+        catch (InvalidOperationException ex)
+        {
+            TempData["ErrorMessage"] = ex.Message;
+
+            await LoadEditDropdownsAsync(model, cancellationToken);
+            return View(model);
+        }
         catch (HttpRequestException)
         {
             TempData["ErrorMessage"] =
-                "Unable to update ticket. Please check the information and try again.";
+                "Unable to update ticket. Please try again.";
 
             await LoadEditDropdownsAsync(model, cancellationToken);
             return View(model);

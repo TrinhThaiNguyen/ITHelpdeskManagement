@@ -3,6 +3,7 @@ using ITHelpdeshMangament.Models.Tickets;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using System.Net;
 using System.Net.Http.Headers;
+using ITHelpdeshMangament.Models.Common;
 using System.Net.Http.Json;
 using System.Text.Json;
 
@@ -314,11 +315,13 @@ public class TicketApiService
     }
 
     public async Task UpdateTicketAsync(
-        EditTicketViewModel model,
-        CancellationToken cancellationToken = default)
+    EditTicketViewModel model,
+    CancellationToken cancellationToken = default)
     {
         if (model.Id == Guid.Empty)
+        {
             throw new ArgumentException("Ticket ID cannot be empty.");
+        }
 
         var requestBody = new
         {
@@ -329,11 +332,46 @@ public class TicketApiService
             model.DepartmentId
         };
 
-        await SendAsync(
+        var token = _httpContextAccessor.HttpContext?
+            .Session.GetString("AccessToken");
+
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            throw new UnauthorizedAccessException(
+                "Authentication session has expired.");
+        }
+
+        using var request = new HttpRequestMessage(
             HttpMethod.Put,
-            $"api/tickets/{model.Id}",
-            requestBody,
+            $"api/tickets/{model.Id}");
+
+        request.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", token);
+
+        request.Content = JsonContent.Create(requestBody);
+
+        using var response = await _httpClient.SendAsync(
+            request,
             cancellationToken);
+
+        if (response.StatusCode == HttpStatusCode.Unauthorized ||
+            response.StatusCode == HttpStatusCode.Forbidden)
+        {
+            throw new UnauthorizedAccessException(
+                "You are not authorized to update this ticket.");
+        }
+
+        if (response.StatusCode == HttpStatusCode.BadRequest)
+        {
+            var error = await response.Content.ReadFromJsonAsync<ApiErrorResponse>(
+                JsonOptions,
+                cancellationToken);
+
+            throw new InvalidOperationException(
+                error?.Message ?? "Unable to update ticket.");
+        }
+
+        response.EnsureSuccessStatusCode();
     }
 
     public async Task UpdateTicketStatusAsync(

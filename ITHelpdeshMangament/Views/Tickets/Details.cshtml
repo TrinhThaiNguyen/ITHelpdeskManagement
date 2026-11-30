@@ -123,6 +123,8 @@
             <span class="pill @statusClass">@statusName</span>
             <span class="pill @priorityClass">@priorityName</span>
 
+        @if (Model.Status is not (5 or 6))
+        {
             <a asp-action="Edit"
                asp-controller="Tickets"
                asp-route-id="@Model.Id"
@@ -130,6 +132,7 @@
                 @Icon("edit", 16)
                 Edit Ticket
             </a>
+        }
         </div>
     </div>
 

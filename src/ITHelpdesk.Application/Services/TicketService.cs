@@ -301,6 +301,12 @@ public class TicketService : ITicketService
             return null;
         }
 
+        if (ticket.Status is TicketStatus.Resolved or TicketStatus.Closed)
+        {
+            throw new ArgumentException(
+                "Resolved or closed tickets cannot be edited. Please reopen the ticket first.");
+        }
+
         // 1. Normalize and validate input
         var title = request.Title?.Trim();
         var description = request.Description?.Trim();
@@ -320,9 +326,9 @@ public class TicketService : ITicketService
             throw new ArgumentException("Ticket description is required.");
         }
 
-        if (description.Length > 4000)
+        if (description.Length > 5000)
         {
-            throw new ArgumentException("Ticket description cannot exceed 4000 characters.");
+            throw new ArgumentException("Ticket description cannot exceed 5000 characters.");
         }
 
         if (!Enum.IsDefined(typeof(TicketPriority), request.Priority))
