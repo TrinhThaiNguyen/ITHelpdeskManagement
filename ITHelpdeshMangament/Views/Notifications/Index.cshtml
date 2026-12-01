@@ -1,0 +1,157 @@
+@model ITHelpdeshMangament.Models.Notifications.NotificationListViewModel
+
+@{
+    ViewData["Title"] = "Notifications";
+
+    Microsoft.AspNetCore.Html.IHtmlContent Icon(string name, int size = 18)
+    {
+        var path = name switch
+        {
+            "bell" => "<path d=\"M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9\"/><path d=\"M13.73 21a2 2 0 0 1-3.46 0\"/>",
+            "check" => "<polyline points=\"20 6 9 17 4 12\"/>",
+            "checks" => "<polyline points=\"18 6 7 17 2 12\"/><polyline points=\"22 10 13 19\"/>",
+            "arrow" => "<line x1=\"5\" y1=\"12\" x2=\"19\" y2=\"12\"/><polyline points=\"12 5 19 12 12 19\"/>",
+            "clock" => "<circle cx=\"12\" cy=\"12\" r=\"10\"/><polyline points=\"12 6 12 12 16 14\"/>",
+            "alert" => "<circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"12\" y1=\"8\" x2=\"12\" y2=\"12\"/><line x1=\"12\" y1=\"16\" x2=\"12.01\" y2=\"16\"/>",
+            _ => string.Empty
+        };
+
+        return Html.Raw($"<svg width=\"{size}\" height=\"{size}\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">{path}</svg>");
+    }
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/notifications.css" asp-append-version="true" />
+}
+
+<div class="nf-page container-fluid">
+
+    <div class="nf-header d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h2>Notifications</h2>
+            <p>Stay updated with your ticket activities.</p>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+            <span class="unread-pill">@Model.UnreadCount unread</span>
+
+            @if (Model.UnreadCount > 0)
+            {
+                <form asp-action="MarkAllAsRead" method="post">
+                    <button type="submit" class="btn-mark-all">
+                        @Icon("checks", 16)
+                        Mark all as read
+                    </button>
+                </form>
+            }
+        </div>
+    </div>
+
+    @if (TempData["SuccessMessage"] is string successMessage)
+    {
+        <div class="notice notice-success alert alert-dismissible fade show" role="alert">
+            @Icon("check", 20)
+            <div class="notice-body">@successMessage</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    @if (TempData["ErrorMessage"] is string errorMessage)
+    {
+        <div class="notice notice-error alert alert-dismissible fade show" role="alert">
+            @Icon("alert", 20)
+            <div class="notice-body">@errorMessage</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    <div class="nf-card">
+        @if (Model.Items.Count == 0)
+        {
+            <div class="nf-empty">
+                <div class="nf-empty-icon">@Icon("bell", 28)</div>
+                <h5>No notifications yet</h5>
+                <p>New ticket activities will appear here.</p>
+            </div>
+        }
+        else
+        {
+            foreach (var item in Model.Items)
+            {
+                <article class="nf-item @(item.IsRead ? "" : "unread")">
+                    <div class="nf-main">
+                        <span class="nf-icon">@Icon("bell", 20)</span>
+
+                        <div class="nf-body">
+                            <div class="nf-title-row">
+                                <h6>@item.Title</h6>
+
+                                @if (!item.IsRead)
+                                {
+                                    <span class="nf-chip new">New</span>
+                                }
+
+                                <span class="nf-chip type">@item.Type</span>
+                            </div>
+
+                            <p class="nf-message">@item.Message</p>
+
+                            <span class="nf-time">
+                                @Icon("clock", 13)
+                                @item.CreatedAt.ToLocalTime().ToString("MMM dd, yyyy, HH:mm", System.Globalization.CultureInfo.InvariantCulture)
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="nf-actions">
+                        @if (item.ReferenceId.HasValue)
+                        {
+                            <form asp-action="Open" method="post">
+                                <input type="hidden" name="id" value="@item.Id" />
+                                <input type="hidden" name="referenceId" value="@item.ReferenceId" />
+
+                                <button type="submit" class="nf-btn primary">
+                                    Open ticket
+                                    @Icon("arrow", 15)
+                                </button>
+                            </form>
+                        }
+                        else if (!item.IsRead)
+                        {
+                            <form asp-action="MarkAsRead" method="post">
+                                <input type="hidden" name="id" value="@item.Id" />
+                                <input type="hidden" name="page" value="@Model.Page" />
+
+                                <button type="submit" class="nf-btn outline">
+                                    @Icon("check", 15)
+                                    Mark as read
+                                </button>
+                            </form>
+                        }
+                    </div>
+                </article>
+            }
+        }
+    </div>
+
+    @if (Model.HasPreviousPage || Model.HasNextPage)
+    {
+        <div class="nf-pager">
+            <a asp-action="Index"
+               asp-route-page="@(Model.Page - 1)"
+               class="nf-page-btn @(Model.HasPreviousPage ? "" : "disabled")"
+               aria-disabled="@(!Model.HasPreviousPage)">
+                Previous
+            </a>
+
+            <span class="nf-page-current">Page @Model.Page</span>
+
+            <a asp-action="Index"
+               asp-route-page="@(Model.Page + 1)"
+               class="nf-page-btn @(Model.HasNextPage ? "" : "disabled")"
+               aria-disabled="@(!Model.HasNextPage)">
+                Next
+            </a>
+        </div>
+    }
+</div>
