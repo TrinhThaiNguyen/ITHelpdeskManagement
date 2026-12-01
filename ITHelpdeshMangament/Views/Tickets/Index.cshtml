@@ -283,6 +283,8 @@
                    asp-route-searchTerm="@Model.SearchTerm"
                    asp-route-status="@Model.Status"
                    asp-route-priority="@Model.Priority"
+                   asp-route-departmentId="@Model.DepartmentId"
+                   asp-route-assigneeId="@Model.AssigneeId"
                    asp-route-pageNumber="@(Model.PageNumber + 1)"
                    asp-route-pageSize="@Model.PageSize"
                    class="page-btn @(Model.HasNextPage ? "" : "disabled")"
