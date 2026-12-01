@@ -10,5 +10,8 @@
 # Development configuration
 **/appsettings.Development.json
 
-# Uploaded files (runtime storage)
+# Uploaded files
 **/App_Data/
+
+# Node.js dependencies
+node_modules/
