@@ -637,20 +637,36 @@ public class TicketsController : ControllerBase
     [HttpGet("{id:guid}/assignment")]
     [Authorize(Roles = "Admin,ITStaff,Requester")]
     public async Task<IActionResult> GetAssignment(
-        Guid id,
-        CancellationToken cancellationToken)
+     Guid id,
+     CancellationToken cancellationToken)
     {
+        Guid? requesterId = null;
+
+        if (User.IsInRole("Requester"))
+        {
+            var employeeIdClaim = User.FindFirst("employee_id")?.Value;
+
+            if (!Guid.TryParse(employeeIdClaim, out var employeeId)
+                || employeeId == Guid.Empty)
+            {
+                return Forbid();
+            }
+
+            requesterId = employeeId;
+        }
+
         try
         {
             var result = await _assignmentService.GetAssignmentAsync(
                 id,
+                requesterId,
                 cancellationToken);
 
             return Ok(result);
         }
-        catch (KeyNotFoundException ex)
+        catch (KeyNotFoundException)
         {
-            return NotFound(ex.Message);
+            return NotFound();
         }
     }
 

@@ -136,17 +136,23 @@ public class TicketAssignmentService : ITicketAssignmentService
     }
 
     public async Task<TicketAssignmentResponse> GetAssignmentAsync(
-        Guid ticketId,
-        CancellationToken cancellationToken = default)
+      Guid ticketId,
+      Guid? requesterId = null,
+      CancellationToken cancellationToken = default)
     {
-        // 1. Kiểm tra Ticket
-        var ticket = await _ticketRepository.GetByIdAsync(
-            ticketId, cancellationToken);
+        // Requester chỉ được xem assignment của Ticket thuộc mình.
+        var ticket = requesterId.HasValue
+            ? await _ticketRepository.GetByIdAndRequesterIdAsync(
+                ticketId,
+                requesterId.Value,
+                cancellationToken)
+            : await _ticketRepository.GetByIdAsync(
+                ticketId,
+                cancellationToken);
 
         if (ticket == null)
             throw new KeyNotFoundException("Ticket not found.");
 
-        // 2. Ticket chưa có người phụ trách
         if (ticket.AssigneeId == null)
         {
             return new TicketAssignmentResponse
@@ -159,13 +165,13 @@ public class TicketAssignmentService : ITicketAssignmentService
             };
         }
 
-        // 3. Lấy thông tin nhân viên
         var employee = await _employeeRepository.GetByIdAsync(
-            ticket.AssigneeId.Value, cancellationToken);
+            ticket.AssigneeId.Value,
+            cancellationToken);
 
-        // 4. Lấy lịch sử phân công gần nhất
         var histories = await _ticketHistoryRepository.GetByTicketIdAsync(
-            ticket.Id, cancellationToken);
+            ticket.Id,
+            cancellationToken);
 
         var assignedHistory = histories
             .Where(h =>
@@ -174,7 +180,6 @@ public class TicketAssignmentService : ITicketAssignmentService
             .OrderByDescending(h => h.CreatedAt)
             .FirstOrDefault();
 
-        // 5. Trả về kết quả
         return new TicketAssignmentResponse
         {
             TicketId = ticket.Id,

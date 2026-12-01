@@ -17,5 +17,6 @@ public interface ITicketAssignmentService
 
     Task<TicketAssignmentResponse> GetAssignmentAsync(
         Guid ticketId,
+        Guid? requesterId = null,
         CancellationToken cancellationToken = default);
 }
