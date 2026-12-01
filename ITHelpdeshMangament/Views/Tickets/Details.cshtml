@@ -4,6 +4,15 @@
     ViewData["Title"] = "Ticket Details";
 
     var inv = System.Globalization.CultureInfo.InvariantCulture;
+    var currentRoles = (Context.Session.GetString("Roles") ?? string.Empty)
+    .Split(
+        ',',
+        StringSplitOptions.RemoveEmptyEntries |
+        StringSplitOptions.TrimEntries);
+
+    var canCreateInternalComment = currentRoles.Any(role =>
+    role.Equals("Admin", StringComparison.OrdinalIgnoreCase) ||
+    role.Equals("ITStaff", StringComparison.OrdinalIgnoreCase));
 
     string GetStatusLabel(int status) => status switch
     {
@@ -274,11 +283,14 @@
                     </div>
 
                     <div class="comment-form-footer">
-                        <label class="internal-option">
-                            <input type="checkbox" name="isInternal" value="true" />
-                            @Icon("lock", 14)
-                            Internal comment
-                        </label>
+                        @if (canCreateInternalComment)
+                        {
+                            <label class="internal-option">
+                                <input type="checkbox" name="isInternal" value="true" />
+                                @Icon("lock", 14)
+                                Internal comment
+                            </label>
+                        }
 
                         <button type="submit" class="btn-gradient">
                             @Icon("send", 16)

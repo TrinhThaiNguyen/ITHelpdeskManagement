@@ -979,6 +979,21 @@ public class TicketsController : Controller
             return RedirectToAction("Login", "Account");
         }
 
+        var roles = (HttpContext.Session.GetString("Roles") ?? string.Empty)
+    .Split(
+        ',',
+        StringSplitOptions.RemoveEmptyEntries |
+        StringSplitOptions.TrimEntries);
+
+        var canCreateInternalComment = roles.Any(role =>
+            role.Equals("Admin", StringComparison.OrdinalIgnoreCase) ||
+            role.Equals("ITStaff", StringComparison.OrdinalIgnoreCase));
+
+        if (isInternal && !canCreateInternalComment)
+        {
+            return Forbid();
+        }
+
         if (id == Guid.Empty)
         {
             return NotFound();
