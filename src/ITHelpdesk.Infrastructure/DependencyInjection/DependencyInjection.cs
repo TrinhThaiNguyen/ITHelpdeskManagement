@@ -125,6 +125,9 @@ public static class DependencyInjection
             };
         });
 
+        // Register Unit of Work
+        services.AddScoped<IUnitOfWork, EfUnitOfWork>();
+
         // Register Repositories
         services.AddScoped<ITicketRepository, TicketRepository>();
         services.AddScoped<IDepartmentRepository, DepartmentRepository>();

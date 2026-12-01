@@ -1,4 +1,5 @@
-﻿using ITHelpdesk.Application.DTOs.Pagination;
+﻿using ITHelpdesk.Application.Common.Interfaces;
+using ITHelpdesk.Application.DTOs.Pagination;
 using ITHelpdesk.Application.DTOs.Tickets;
 using ITHelpdesk.Application.Interfaces.Repositories;
 using ITHelpdesk.Application.Interfaces.Services;
@@ -17,6 +18,7 @@ public class TicketService : ITicketService
     private readonly ITicketSlaRepository _ticketSlaRepository;
     private readonly INotificationService _notificationService;
     private readonly INotificationRecipientRepository _notificationRecipientRepository;
+    private readonly IUnitOfWork _unitOfWork;
 
 
     public TicketService(
@@ -27,7 +29,8 @@ public class TicketService : ITicketService
         ISlaPolicyRepository slaPolicyRepository,
         ITicketSlaRepository ticketSlaRepository,
         INotificationService notificationService,
-        INotificationRecipientRepository notificationRecipientRepository)
+        INotificationRecipientRepository notificationRecipientRepository,
+        IUnitOfWork unitOfWork)
     {
         _ticketRepository = ticketRepository;
         _departmentRepository = departmentRepository;
@@ -37,6 +40,7 @@ public class TicketService : ITicketService
         _ticketSlaRepository = ticketSlaRepository;
         _notificationService = notificationService;
         _notificationRecipientRepository = notificationRecipientRepository;
+        _unitOfWork = unitOfWork;
 
     }
 
@@ -560,21 +564,26 @@ public class TicketService : ITicketService
             ChangedBy = changedBy
         };
 
-        await _ticketHistoryRepository.AddAsync(
-            history,
-            cancellationToken);
+        await _unitOfWork.ExecuteInTransactionAsync(
+            async ct =>
+            {
+                await _ticketHistoryRepository.AddAsync(
+                    history,
+                    ct);
 
-        await _ticketRepository.UpdateAsync(
-            ticket,
-            cancellationToken);
+                await _ticketRepository.UpdateAsync(
+                    ticket,
+                    ct);
 
-        if (newStatus == TicketStatus.Resolved)
-        {
-            await _ticketSlaRepository.RecordResolutionAsync(
-                ticket.Id,
-                DateTime.UtcNow,
-                cancellationToken);
-        }
+                if (newStatus == TicketStatus.Resolved)
+                {
+                    await _ticketSlaRepository.RecordResolutionAsync(
+                        ticket.Id,
+                        DateTime.UtcNow,
+                        ct);
+                }
+            },
+            cancellationToken);
 
         // Find notification recipients.
         var recipientIds = new HashSet<Guid>();
