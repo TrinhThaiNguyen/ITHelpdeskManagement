@@ -1,0 +1,275 @@
+@model ITHelpdeshMangament.Models.Tickets.TicketReopenRequestListViewModel
+
+@{
+    ViewData["Title"] = "Ticket Reopen Requests";
+
+    string GetTicketStatusName(int status) => status switch
+    {
+        1 => "New",
+        2 => "Open",
+        3 => "In Progress",
+        4 => "Pending",
+        5 => "Resolved",
+        6 => "Closed",
+        _ => "Unknown"
+    };
+
+    string GetRequestStatus(int status) => status switch
+    {
+        1 => "Pending",
+        2 => "Approved",
+        3 => "Rejected",
+        _ => "Unknown"
+    };
+
+    string GetStatusClass(int status) => status switch
+    {
+        1 => "pending",
+        2 => "approved",
+        3 => "rejected",
+        _ => "unknown"
+    };
+
+    string FormatDate(DateTime date) =>
+        date.ToLocalTime().ToString("MMM dd, yyyy, HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+
+    string Initial(string? name) =>
+        string.IsNullOrWhiteSpace(name) ? "?" : name.Trim()[0].ToString().ToUpperInvariant();
+
+    Microsoft.AspNetCore.Html.IHtmlContent Icon(string name, int size = 18)
+    {
+        var path = name switch
+        {
+            "search" => "<circle cx=\"11\" cy=\"11\" r=\"8\"/><line x1=\"21\" y1=\"21\" x2=\"16.65\" y2=\"16.65\"/>",
+            "check" => "<polyline points=\"20 6 9 17 4 12\"/>",
+            "inbox" => "<polyline points=\"22 12 16 12 14 15 10 15 8 12 2 12\"/><path d=\"M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z\"/>",
+            "alert" => "<circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"12\" y1=\"8\" x2=\"12\" y2=\"12\"/><line x1=\"12\" y1=\"16\" x2=\"12.01\" y2=\"16\"/>",
+            _ => string.Empty
+        };
+
+        return Html.Raw($"<svg width=\"{size}\" height=\"{size}\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">{path}</svg>");
+    }
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/reopen-requests.css" asp-append-version="true" />
+}
+
+<div class="rr-page">
+
+    <div class="rr-header d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h1>Ticket Reopen Requests</h1>
+            <p>Review and manage requests submitted by employees.</p>
+        </div>
+
+        <span class="total-pill">Total: @Model.TotalCount</span>
+    </div>
+
+    @if (TempData["ErrorMessage"] is string errorMessage)
+    {
+        <div class="notice notice-error alert alert-dismissible fade show" role="alert">
+            @Icon("alert", 20)
+            <div class="notice-body">@errorMessage</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    @if (TempData["SuccessMessage"] is string successMessage)
+    {
+        <div class="notice notice-success alert alert-dismissible fade show" role="alert">
+            @Icon("check", 20)
+            <div class="notice-body">@successMessage</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    <!-- Filters -->
+    <section class="rr-card filter-card">
+        <form asp-action="Index" method="get">
+            <input type="hidden" name="pageSize" value="@Model.PageSize" />
+
+            <div class="row g-3 align-items-end">
+                <div class="col-12 col-md-6">
+                    <label for="searchTerm" class="field-label">Search</label>
+                    <input type="text"
+                           id="searchTerm"
+                           name="searchTerm"
+                           value="@Model.SearchTerm"
+                           class="rr-input"
+                           placeholder="Ticket title, requester..." />
+                </div>
+
+                <div class="col-12 col-md-3">
+                    <label for="status" class="field-label">Request status</label>
+                    <select id="status" name="status" class="rr-select">
+                        <option value="">All statuses</option>
+                        <option value="1" selected="@(Model.Status == 1)">Pending</option>
+                        <option value="2" selected="@(Model.Status == 2)">Approved</option>
+                        <option value="3" selected="@(Model.Status == 3)">Rejected</option>
+                    </select>
+                </div>
+
+                <div class="col-12 col-md-3 d-flex gap-2">
+                    <button type="submit" class="rr-btn rr-btn-primary flex-grow-1">
+                        @Icon("search", 16)
+                        Search
+                    </button>
+
+                    <a asp-action="Index" class="rr-btn rr-btn-light">Clear</a>
+                </div>
+            </div>
+        </form>
+    </section>
+
+    <!-- Requests -->
+    <section class="rr-card">
+        @if (Model.Items.Count == 0)
+        {
+            <div class="rr-empty">
+                <div class="rr-empty-icon">@Icon("inbox", 28)</div>
+                <h5>No reopen requests found</h5>
+                <p class="mb-0">Requests submitted by employees will appear here.</p>
+            </div>
+        }
+        else
+        {
+            <div class="rr-table-wrap">
+                <table class="rr-table">
+                    <thead>
+                        <tr>
+                            <th>Ticket</th>
+                            <th>Requester</th>
+                            <th>Request</th>
+                            <th>Submitted</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var request in Model.Items)
+                        {
+                            <tr>
+                                <td>
+                                    <span class="rr-title">@request.TicketTitle</span>
+                                    <span class="ticket-pill">@GetTicketStatusName(request.TicketStatus)</span>
+                                </td>
+
+                                <td>
+                                    <div class="rr-person">
+                                        <span class="rr-avatar">@Initial(request.RequesterName)</span>
+                                        <div>
+                                            <strong>@request.RequesterName</strong>
+                                            <span class="rr-sub">@request.RequesterEmail</span>
+                                        </div>
+                                    </div>
+                                </td>
+
+                                <td>
+                                    <div class="rr-reason">@request.Reason</div>
+
+                                    @if (!string.IsNullOrWhiteSpace(request.ReviewReason))
+                                    {
+                                        <div class="rr-feedback">
+                                            <strong>Review feedback</strong>
+                                            @request.ReviewReason
+                                        </div>
+                                    }
+                                </td>
+
+                                <td>@FormatDate(request.CreatedAt)</td>
+
+                                <td>
+                                    <span class="pill @GetStatusClass(request.Status)">@GetRequestStatus(request.Status)</span>
+
+                                    @if (request.ReviewedAt.HasValue)
+                                    {
+                                        <span class="rr-sub">Reviewed @FormatDate(request.ReviewedAt.Value)</span>
+                                    }
+                                </td>
+
+                                <td>
+                                    @if (request.Status == 1)
+                                    {
+                                        <div class="rr-actions">
+                                            <form asp-action="Review" asp-route-id="@request.Id" method="post">
+                                                <input type="hidden" name="IsApproved" value="true" />
+                                                <input type="hidden" name="pageNumber" value="@Model.PageNumber" />
+                                                <input type="hidden" name="pageSize" value="@Model.PageSize" />
+                                                <input type="hidden" name="searchTerm" value="@Model.SearchTerm" />
+                                                <input type="hidden" name="status" value="@Model.Status" />
+
+                                                <button type="submit"
+                                                        class="rr-btn rr-btn-approve"
+                                                        onclick="return confirm('Approve this reopen request?');">
+                                                    @Icon("check", 15)
+                                                    Approve
+                                                </button>
+                                            </form>
+
+                                            <form asp-action="Review" asp-route-id="@request.Id" method="post" class="reject-box">
+                                                <input type="hidden" name="IsApproved" value="false" />
+                                                <input type="hidden" name="pageNumber" value="@Model.PageNumber" />
+                                                <input type="hidden" name="pageSize" value="@Model.PageSize" />
+                                                <input type="hidden" name="searchTerm" value="@Model.SearchTerm" />
+                                                <input type="hidden" name="status" value="@Model.Status" />
+
+                                                <label for="reviewReason-@request.Id" class="field-label">
+                                                    Review feedback <span class="req">*</span>
+                                                </label>
+
+                                                <input type="text"
+                                                       id="reviewReason-@request.Id"
+                                                       name="ReviewReason"
+                                                       maxlength="1000"
+                                                       required
+                                                       placeholder="Reason for rejection" />
+
+                                                <button type="submit"
+                                                        class="rr-btn rr-btn-reject"
+                                                        onclick="return confirm('Reject this reopen request?');">
+                                                    Reject
+                                                </button>
+                                            </form>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <span class="rr-sub">Already reviewed</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        <div class="rr-footer">
+            <span>
+                Showing <strong>@Model.Items.Count</strong> of <strong>@Model.TotalCount</strong> requests
+                &middot; Page @Model.PageNumber of @Math.Max(1, Model.TotalPages)
+            </span>
+
+            <div class="rr-page-links">
+                <a asp-action="Index"
+                   asp-route-pageNumber="@(Model.PageNumber - 1)"
+                   asp-route-pageSize="@Model.PageSize"
+                   asp-route-searchTerm="@Model.SearchTerm"
+                   asp-route-status="@Model.Status"
+                   class="rr-page-btn @(Model.HasPreviousPage ? "" : "disabled")">
+                    Previous
+                </a>
+
+                <a asp-action="Index"
+                   asp-route-pageNumber="@(Model.PageNumber + 1)"
+                   asp-route-pageSize="@Model.PageSize"
+                   asp-route-searchTerm="@Model.SearchTerm"
+                   asp-route-status="@Model.Status"
+                   class="rr-page-btn @(Model.HasNextPage ? "" : "disabled")">
+                    Next
+                </a>
+            </div>
+        </div>
+    </section>
+</div>
