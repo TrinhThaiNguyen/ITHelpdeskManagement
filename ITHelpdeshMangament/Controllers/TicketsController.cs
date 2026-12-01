@@ -10,10 +10,14 @@ namespace ITHelpdeshMangament.Controllers;
 public class TicketsController : Controller
 {
     private readonly TicketApiService _ticketApiService;
+    private readonly TicketReopenRequestApiService _ticketReopenRequestApiService;
 
-    public TicketsController(TicketApiService ticketApiService)
+    public TicketsController(
+        TicketApiService ticketApiService,
+        TicketReopenRequestApiService ticketReopenRequestApiService)
     {
         _ticketApiService = ticketApiService;
+        _ticketReopenRequestApiService = ticketReopenRequestApiService;
     }
 
     private bool IsAuthorized()
@@ -418,6 +422,75 @@ public class TicketsController : Controller
         }
     }
 
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateReopenRequest(
+    Guid id,
+    CreateTicketReopenRequestViewModel model,
+    CancellationToken cancellationToken = default)
+    {
+        if (!IsCreateAuthorized())
+        {
+            return RedirectToAction("Login", "Account");
+        }
+
+        var roles = HttpContext.Session.GetString("Roles") ?? string.Empty;
+
+        var isRequester = roles
+            .Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Any(role =>
+                role.Equals("Requester", StringComparison.OrdinalIgnoreCase));
+
+        if (!isRequester)
+        {
+            return Forbid();
+        }
+
+        if (id == Guid.Empty)
+        {
+            return NotFound();
+        }
+
+        if (!ModelState.IsValid)
+        {
+            TempData["ErrorMessage"] =
+                "Please enter a reason between 10 and 1000 characters.";
+
+            return RedirectToAction(nameof(MyTicketDetails), new { id });
+        }
+
+        try
+        {
+            model.TicketId = id;
+
+            await _ticketReopenRequestApiService.CreateAsync(
+                id,
+                model,
+                cancellationToken);
+
+            TempData["SuccessMessage"] =
+                "Your reopen request has been submitted successfully.";
+        }
+        catch (UnauthorizedAccessException)
+        {
+            HttpContext.Session.Clear();
+            return RedirectToAction("Login", "Account");
+        }
+        catch (HttpRequestException)
+        {
+            TempData["ErrorMessage"] =
+                "Unable to submit the reopen request. " +
+                "Please check the ticket status or existing pending request.";
+        }
+        catch (TaskCanceledException)
+        {
+            TempData["ErrorMessage"] =
+                "The reopen request service timed out.";
+        }
+
+        return RedirectToAction(nameof(MyTicketDetails), new { id });
+    }
+
     [HttpGet]
     public async Task<IActionResult> MyTicketDetails(
     Guid id,
@@ -464,6 +537,13 @@ public class TicketsController : Controller
 
             ticket.Attachments = await _ticketApiService.GetTicketAttachmentsAsync(
                 id, cancellationToken);
+
+            var reopenRequests = await _ticketReopenRequestApiService.GetByTicketIdAsync(
+                id, cancellationToken);
+
+            ticket.ReopenRequest = reopenRequests
+                .OrderByDescending(request => request.CreatedAt)
+                .FirstOrDefault();
 
             return View(ticket);
         }

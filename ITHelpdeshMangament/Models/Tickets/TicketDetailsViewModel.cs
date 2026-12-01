@@ -1,4 +1,4 @@
-﻿
+
 namespace ITHelpdeshMangament.Models.Tickets;
 
 public class TicketDetailsViewModel
@@ -38,6 +38,8 @@ public class TicketDetailsViewModel
     public DateTime? UpdatedAt { get; set; }
 
     public TicketSlaDetailsViewModel? Sla { get; set; }
+
+    public TicketReopenRequestViewModel? ReopenRequest { get; set; }
 
     public List<TicketCommentViewModel> Comments { get; set; } = [];
 

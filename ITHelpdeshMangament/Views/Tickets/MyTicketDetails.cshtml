@@ -79,6 +79,7 @@
             "download" => "<path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><polyline points=\"7 10 12 15 17 10\"/><line x1=\"12\" y1=\"15\" x2=\"12\" y2=\"3\"/>",
             "activity" => "<polyline points=\"22 12 18 12 15 21 9 3 6 12 2 12\"/>",
             "arrow" => "<line x1=\"5\" y1=\"12\" x2=\"19\" y2=\"12\"/><polyline points=\"12 5 19 12 12 19\"/>",
+            "refresh" => "<polyline points=\"23 4 23 10 17 10\"/><path d=\"M20.49 15a9 9 0 1 1-2.12-9.36L23 10\"/>",
             "alert" => "<circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"12\" y1=\"8\" x2=\"12\" y2=\"12\"/><line x1=\"12\" y1=\"16\" x2=\"12.01\" y2=\"16\"/>",
             _ => string.Empty
         };
@@ -171,6 +172,41 @@
         }
     </div>
 
+    <!-- Key facts -->
+    <div class="meta-strip">
+        <div class="meta-item">
+            <span class="meta-icon amber">@Icon("folder", 18)</span>
+            <div>
+                <span class="field-label">Category</span>
+                <p class="field-value">@Model.CategoryName</p>
+            </div>
+        </div>
+
+        <div class="meta-item">
+            <span class="meta-icon sky">@Icon("user", 18)</span>
+            <div>
+                <span class="field-label">Department</span>
+                <p class="field-value">@Model.DepartmentName</p>
+            </div>
+        </div>
+
+        <div class="meta-item">
+            <span class="meta-icon violet">@Icon("clock", 18)</span>
+            <div>
+                <span class="field-label">Created</span>
+                <p class="field-value">@FormatDate(Model.CreatedAt)</p>
+            </div>
+        </div>
+
+        <div class="meta-item">
+            <span class="meta-icon green">@Icon("refresh", 18)</span>
+            <div>
+                <span class="field-label">Last updated</span>
+                <p class="field-value">@FormatDate(Model.UpdatedAt)</p>
+            </div>
+        </div>
+    </div>
+
     <div class="td-grid">
         <div class="td-col">
             <section class="td-card">
@@ -191,6 +227,20 @@
                 </div>
             </section>
 
+            <!-- Tabs -->
+            <div class="td-tabs" role="tablist">
+                <button type="button" class="td-tab active" role="tab" id="tab-conversation" data-tab="conversation" aria-selected="true">
+                    @Icon("chat", 16) Conversation <span class="tab-count">@Model.Comments.Count</span>
+                </button>
+                <button type="button" class="td-tab" role="tab" id="tab-attachments" data-tab="attachments" aria-selected="false">
+                    @Icon("paperclip", 16) Attachments <span class="tab-count">@Model.Attachments.Count</span>
+                </button>
+                <button type="button" class="td-tab" role="tab" id="tab-history" data-tab="history" aria-selected="false">
+                    @Icon("activity", 16) History <span class="tab-count">@Model.Histories.Count</span>
+                </button>
+            </div>
+
+            <div class="tab-panel active" id="panel-conversation" role="tabpanel" aria-labelledby="tab-conversation">
             <!-- Conversation -->
             <section class="td-card conversation">
                 <div class="card-head">
@@ -251,7 +301,9 @@
                     </div>
                 </form>
             </section>
+            </div>
 
+            <div class="tab-panel" id="panel-attachments" role="tabpanel" aria-labelledby="tab-attachments">
             <!-- Attachments -->
             <section class="td-card">
                 <div class="card-head">
@@ -291,7 +343,9 @@
                     </div>
                 }
             </section>
+            </div>
 
+            <div class="tab-panel" id="panel-history" role="tabpanel" aria-labelledby="tab-history">
             <!-- Ticket history -->
             <section class="td-card">
                 <div class="card-head">
@@ -347,26 +401,106 @@
                     </div>
                 }
             </section>
+            </div>
 
         </div>
 
         <aside class="td-col">
-            <section class="td-card">
-                <div class="card-head">
-                    <span class="card-icon amber">@Icon("folder")</span>
-                    <h2>Classification</h2>
-                </div>
 
-                <div class="field">
-                    <span class="field-label">Category</span>
-                    <p class="field-value">@Model.CategoryName</p>
-                </div>
+            <!-- Reopen request status -->
+            @if (Model.ReopenRequest is not null)
+            {
+                var reopenStatus = Model.ReopenRequest.Status switch
+                {
+                    1 => "Pending",
+                    2 => "Approved",
+                    3 => "Rejected",
+                    _ => "Unknown"
+                };
 
-                <div class="field">
-                    <span class="field-label">Department</span>
-                    <p class="field-value">@Model.DepartmentName</p>
-                </div>
-            </section>
+                var reopenClass = Model.ReopenRequest.Status switch
+                {
+                    1 => "st-progress",
+                    2 => "st-resolved",
+                    3 => "pr-critical",
+                    _ => "pill-muted"
+                };
+
+                <section class="td-card reopen-request-card">
+                    <div class="card-head">
+                        <span class="card-icon violet">@Icon("activity")</span>
+                        <h2>Reopen Request</h2>
+                        <span class="pill @reopenClass count-chip-pill">@reopenStatus</span>
+                    </div>
+
+                    <div class="field">
+                        <span class="field-label">Your reason</span>
+                        <div class="description-box">@Model.ReopenRequest.Reason</div>
+                    </div>
+
+                    <div class="field">
+                        <span class="field-label">Submitted at</span>
+                        <p class="field-value">@FormatDate(Model.ReopenRequest.CreatedAt)</p>
+                    </div>
+
+                    @if (Model.ReopenRequest.ReviewedAt.HasValue)
+                    {
+                        <div class="field">
+                            <span class="field-label">Reviewed at</span>
+                            <p class="field-value">@FormatDate(Model.ReopenRequest.ReviewedAt)</p>
+                        </div>
+                    }
+
+                    @if (!string.IsNullOrWhiteSpace(Model.ReopenRequest.ReviewReason))
+                    {
+                        <div class="field">
+                            <span class="field-label">Review feedback</span>
+                            <div class="description-box">@Model.ReopenRequest.ReviewReason</div>
+                        </div>
+                    }
+                </section>
+            }
+
+            <!-- Reopen request form -->
+            @if ((Model.ReopenRequest is null || Model.ReopenRequest.Status == 3) &&
+                 (Model.Status is 5 or 6))
+            {
+                <section class="td-card reopen-request-card">
+                    <div class="card-head">
+                        <span class="card-icon violet">@Icon("refresh")</span>
+                        <h2>Request to Reopen</h2>
+                    </div>
+
+                    <p class="reopen-intro">
+                        If the issue is not fully resolved or happens again, ask the IT team to reopen this ticket.
+                    </p>
+
+                    <form asp-action="CreateReopenRequest"
+                          asp-route-id="@Model.Id"
+                          method="post"
+                          class="comment-form reopen-form">
+
+                        <div class="field">
+                            <label class="field-label" for="Reason">Reason for reopening</label>
+
+                            <textarea id="Reason"
+                                      name="Reason"
+                                      rows="4"
+                                      minlength="10"
+                                      maxlength="1000"
+                                      required
+                                      placeholder="Explain why this ticket should be reopened..."></textarea>
+
+                            <span class="field-hint">Enter between 10 and 1000 characters.</span>
+                        </div>
+
+                        <button type="submit" class="btn-gradient">
+                            @Icon("send", 16)
+                            Submit Reopen Request
+                        </button>
+                    </form>
+                </section>
+            }
 
             <section class="td-card">
                 <div class="card-head">
@@ -391,23 +525,6 @@
                         </div>
                     </div>
                 }
-            </section>
-
-            <section class="td-card">
-                <div class="card-head">
-                    <span class="card-icon violet">@Icon("clock")</span>
-                    <h2>Timeline</h2>
-                </div>
-
-                <div class="field">
-                    <span class="field-label">Created At</span>
-                    <p class="field-value">@FormatDate(Model.CreatedAt)</p>
-                </div>
-
-                <div class="field">
-                    <span class="field-label">Last Updated</span>
-                    <p class="field-value">@FormatDate(Model.UpdatedAt)</p>
-                </div>
             </section>
 
             <section class="td-card">
@@ -481,6 +598,39 @@
 </div>
 
 @section Scripts {
+    <script>
+        (function () {
+            var tabs = document.querySelectorAll('.td-tab');
+            var panels = document.querySelectorAll('.tab-panel');
+            if (!tabs.length) return;
+
+            function activate(name) {
+                var found = false;
+                tabs.forEach(function (t) {
+                    var on = t.getAttribute('data-tab') === name;
+                    found = found || on;
+                    t.classList.toggle('active', on);
+                    t.setAttribute('aria-selected', on ? 'true' : 'false');
+                });
+                if (!found) return false;
+                panels.forEach(function (p) {
+                    p.classList.toggle('active', p.id === 'panel-' + name);
+                });
+                return true;
+            }
+
+            tabs.forEach(function (t) {
+                t.addEventListener('click', function () {
+                    var name = t.getAttribute('data-tab');
+                    activate(name);
+                    try { history.replaceState(null, '', '#' + name); } catch (e) { }
+                });
+            });
+
+            var hash = (location.hash || '').replace('#', '');
+            if (hash) activate(hash);
+        })();
+    </script>
     <script>
         (function () {
             var form = document.getElementById('conversationForm');
