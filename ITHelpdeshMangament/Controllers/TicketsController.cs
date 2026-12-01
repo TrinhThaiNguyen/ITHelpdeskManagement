@@ -2,6 +2,7 @@
 using ITHelpdeshMangament.Models.Tickets;
 using ITHelpdeshMangament.Services.Tickets;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using System.Globalization;
 using System.Net;
 
@@ -214,7 +215,7 @@ public class TicketsController : Controller
         Guid? departmentId,
         Guid? assigneeId,
         int pageNumber = 1,
-            int pageSize = 10,
+        int pageSize = 10,
         CancellationToken cancellationToken = default)
     {
         if (!IsAuthorized())
@@ -232,6 +233,9 @@ public class TicketsController : Controller
             PageNumber = Math.Max(1, pageNumber),
             PageSize = Math.Clamp(pageSize, 5, 50)
         };
+
+        ViewBag.Departments = new List<SelectListItem>();
+        ViewBag.Assignees = new List<TicketAssigneeViewModel>();
 
         try
         {
