@@ -1,8 +1,313 @@
 ﻿@{
-    ViewData["Title"] = "Home Page";
+    ViewData["Title"] = "Home";
+
+    // ----- Demo organisation information -----
+    var companyName = "IT Helpdesk";
+    var supportEmail = "";
+    var supportPhone = "";
+    var supportHours = "Mon - Fri, 08:00 - 17:30";
+
+    // Optional hero photo, e.g. "/images/hero-bg.jpg" (put the file in wwwroot/images). Leave empty for gradient only.
+    string heroPhoto = "";
+
+    var isSignedIn = !string.IsNullOrEmpty(Context.Session.GetString("AccessToken"));
+    var roles = Context.Session.GetString("Roles") ?? string.Empty;
+    var isStaff = roles.Contains("Admin") || roles.Contains("ITStaff");
+
+    var heroStyle = string.IsNullOrWhiteSpace(heroPhoto)
+        ? string.Empty
+        : $"--hero-photo: url('{Url.Content("~" + heroPhoto)}');";
+
+    Microsoft.AspNetCore.Html.IHtmlContent Icon(string name, int size = 22)
+    {
+        var path = name switch
+        {
+            "search" => "<circle cx=\"11\" cy=\"11\" r=\"8\"/><line x1=\"21\" y1=\"21\" x2=\"16.65\" y2=\"16.65\"/>",
+            "plus" => "<line x1=\"12\" y1=\"5\" x2=\"12\" y2=\"19\"/><line x1=\"5\" y1=\"12\" x2=\"19\" y2=\"12\"/>",
+            "ticket" => "<path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z\"/><path d=\"M13 5v2M13 17v2M13 11v2\"/>",
+            "list" => "<line x1=\"8\" y1=\"6\" x2=\"21\" y2=\"6\"/><line x1=\"8\" y1=\"12\" x2=\"21\" y2=\"12\"/><line x1=\"8\" y1=\"18\" x2=\"21\" y2=\"18\"/><line x1=\"3\" y1=\"6\" x2=\"3.01\" y2=\"6\"/><line x1=\"3\" y1=\"12\" x2=\"3.01\" y2=\"12\"/><line x1=\"3\" y1=\"18\" x2=\"3.01\" y2=\"18\"/>",
+            "bell" => "<path d=\"M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9\"/><path d=\"M13.73 21a2 2 0 0 1-3.46 0\"/>",
+            "chart" => "<line x1=\"18\" y1=\"20\" x2=\"18\" y2=\"10\"/><line x1=\"12\" y1=\"20\" x2=\"12\" y2=\"4\"/><line x1=\"6\" y1=\"20\" x2=\"6\" y2=\"14\"/>",
+            "shield" => "<path d=\"M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z\"/><polyline points=\"9 12 11 14 15 10\"/>",
+            "lock" => "<rect x=\"3\" y=\"11\" width=\"18\" height=\"11\" rx=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/>",
+            "arrow" => "<line x1=\"5\" y1=\"12\" x2=\"19\" y2=\"12\"/><polyline points=\"12 5 19 12 12 19\"/>",
+            "mail" => "<path d=\"M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z\"/><polyline points=\"22 6 12 13 2 6\"/>",
+            "phone" => "<path d=\"M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z\"/>",
+            "clock" => "<circle cx=\"12\" cy=\"12\" r=\"10\"/><polyline points=\"12 6 12 12 16 14\"/>",
+            "check" => "<polyline points=\"20 6 9 17 4 12\"/>",
+            "login" => "<path d=\"M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4\"/><polyline points=\"10 17 15 12 10 7\"/><line x1=\"15\" y1=\"12\" x2=\"3\" y2=\"12\"/>",
+            _ => string.Empty
+        };
+
+        return Html.Raw($"<svg width=\"{size}\" height=\"{size}\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">{path}</svg>");
+    }
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+@section Styles {
+    <link rel="stylesheet" href="~/css/home.css" asp-append-version="true" />
+}
+
+<div class="hv-page">
+
+    <!-- Hero -->
+    <section class="hv-hero" style="@Html.Raw(heroStyle)">
+        <div class="hv-hero-inner">
+            <span class="hv-eyebrow">IT Helpdesk &middot; @companyName</span>
+
+            <h1>How can IT help you today?</h1>
+
+            <p class="lead">
+                Report an issue, request equipment or software, and follow every step of your request
+                in one place &mdash; fast, transparent and secure.
+            </p>
+
+            @if (isSignedIn)
+            {
+                <form asp-controller="Tickets" asp-action="MyTickets" method="get" class="hv-search" role="search">
+                    @Icon("search", 20)
+                    <input type="text" name="searchTerm" placeholder="Search your tickets by title..." aria-label="Search your tickets" />
+                    <button type="submit">Search</button>
+                </form>
+
+                <div class="hv-cta">
+                    <a asp-controller="Tickets" asp-action="Create" class="hv-btn hv-btn-white">
+                        @Icon("plus", 18)
+                        Create Ticket
+                    </a>
+
+                    <a asp-controller="Tickets" asp-action="MyTickets" class="hv-btn hv-btn-ghost">
+                        My Tickets
+                        @Icon("arrow", 18)
+                    </a>
+                </div>
+            }
+            else
+            {
+                <div class="hv-cta">
+                    <a asp-controller="Account" asp-action="Login" class="hv-btn hv-btn-white">
+                        @Icon("login", 18)
+                        Sign in to continue
+                    </a>
+
+                    <a href="#how-it-works" class="hv-btn hv-btn-ghost">
+                        How it works
+                    </a>
+                </div>
+            }
+        </div>
+
+        <div class="hv-float" aria-hidden="true">
+            <div class="hv-glass">
+                <span class="ico">@Icon("check", 20)</span>
+                <div>
+                    <strong>Tracked end to end</strong>
+                    <span>Status, comments, history</span>
+                </div>
+            </div>
+
+            <div class="hv-glass">
+                <span class="ico">@Icon("clock", 20)</span>
+                <div>
+                    <strong>SLA-driven response</strong>
+                    <span>Clear targets per priority</span>
+                </div>
+            </div>
+
+            <div class="hv-glass">
+                <span class="ico">@Icon("shield", 20)</span>
+                <div>
+                    <strong>Secure by design</strong>
+                    <span>Role-based access</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Quick actions -->
+    @if (isSignedIn)
+    {
+        <section class="hv-section">
+            <div class="hv-section-head">
+                <h2>Quick actions</h2>
+                <p>Jump straight to what you need.</p>
+            </div>
+
+            <div class="hv-grid">
+                <a asp-controller="Tickets" asp-action="Create" class="hv-card">
+                    <span class="hv-ico">@Icon("plus")</span>
+                    <h3>Create a ticket</h3>
+                    <p>Describe your issue and choose a priority, category and department.</p>
+                    <span class="more">Get started @Icon("arrow", 16)</span>
+                </a>
+
+                <a asp-controller="Tickets" asp-action="MyTickets" class="hv-card">
+                    <span class="hv-ico sky">@Icon("ticket")</span>
+                    <h3>My tickets</h3>
+                    <p>Track progress, read replies from IT and download attachments.</p>
+                    <span class="more">View tickets @Icon("arrow", 16)</span>
+                </a>
+
+                <a asp-controller="Notifications" asp-action="Index" class="hv-card">
+                    <span class="hv-ico amber">@Icon("bell")</span>
+                    <h3>Notifications</h3>
+                    <p>See updates on your requests, comments and reopen decisions.</p>
+                    <span class="more">Open inbox @Icon("arrow", 16)</span>
+                </a>
+
+                @if (isStaff)
+                {
+                    <a asp-controller="Tickets" asp-action="Index" class="hv-card">
+                        <span class="hv-ico violet">@Icon("list")</span>
+                        <h3>All tickets</h3>
+                        <p>Review the support queue, assign work and update statuses.</p>
+                        <span class="more">Open queue @Icon("arrow", 16)</span>
+                    </a>
+
+                    <a asp-controller="Dashboard" asp-action="Index" class="hv-card">
+                        <span class="hv-ico green">@Icon("chart")</span>
+                        <h3>Dashboard</h3>
+                        <p>Monitor workload, SLA performance and ticket trends.</p>
+                        <span class="more">View analytics @Icon("arrow", 16)</span>
+                    </a>
+                }
+            </div>
+        </section>
+    }
+
+    <!-- How it works -->
+    <section class="hv-section" id="how-it-works">
+        <div class="hv-section-head">
+            <h2>How it works</h2>
+            <p>Three simple steps from problem to solution.</p>
+        </div>
+
+        <div class="hv-steps">
+            <div class="hv-step">
+                <h3>Submit your request</h3>
+                <p>Create a ticket with a clear title, a detailed description and the right priority.</p>
+            </div>
+
+            <div class="hv-step">
+                <h3>We review and assign</h3>
+                <p>The IT team reviews your request and assigns it to a specialist who keeps you updated.</p>
+            </div>
+
+            <div class="hv-step">
+                <h3>Resolve and confirm</h3>
+                <p>Once resolved, confirm the fix. If the issue returns, request to reopen the ticket.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Priority guide -->
+    <section class="hv-section">
+        <div class="hv-section-head">
+            <h2>Choosing the right priority</h2>
+            <p>Help us respond to the most urgent issues first.</p>
+        </div>
+
+        <div class="hv-priority">
+            <div class="hv-pr low">
+                <h3>Low</h3>
+                <p>Minor issue or general question. Work can continue as normal.</p>
+            </div>
+
+            <div class="hv-pr medium">
+                <h3>Medium</h3>
+                <p>Something is not working well, but a workaround is available.</p>
+            </div>
+
+            <div class="hv-pr high">
+                <h3>High</h3>
+                <p>An important task is blocked or several people are affected.</p>
+            </div>
+
+            <div class="hv-pr critical">
+                <h3>Critical</h3>
+                <p>Work is completely stopped, or security or business operations are at risk.</p>
+            </div>
+        </div>
+
+        <p class="hv-note">Response and resolution targets depend on the SLA policy assigned to each ticket.</p>
+    </section>
+
+    <!-- FAQ + Support -->
+    <section class="hv-section">
+        <div class="hv-two">
+            <div class="hv-panel hv-faq">
+                <h3>Frequently asked questions</h3>
+
+                <details>
+                    <summary>How do I know the status of my ticket?</summary>
+                    <p>Open <strong>My Tickets</strong> and select a ticket. The progress bar shows its current stage, and you will also receive notifications for important updates.</p>
+                </details>
+
+                <details>
+                    <summary>Can I add information after submitting?</summary>
+                    <p>Yes. Open the ticket and use the Conversation tab to send a message to the IT team.</p>
+                </details>
+
+                <details>
+                    <summary>What if my issue comes back after it is resolved?</summary>
+                    <p>For Resolved or Closed tickets you can submit a reopen request with a reason. The IT team will review it and give feedback.</p>
+                </details>
+
+                <details>
+                    <summary>Who can see my ticket?</summary>
+                    <p>You and the IT team. Internal notes written by IT staff are not shown to requesters. See our <a asp-controller="Home" asp-action="Privacy">Privacy Policy</a> for details.</p>
+                </details>
+            </div>
+
+            <div class="hv-panel">
+                <h3>Contact IT support</h3>
+
+                <div class="hv-contact-row">
+                    <span class="hv-ico sm">@Icon("mail", 18)</span>
+                    <div>
+                        <span class="label">Email</span>
+                        <a href="mailto:@supportEmail">@supportEmail</a>
+                    </div>
+                </div>
+
+                <div class="hv-contact-row">
+                    <span class="hv-ico sm green">@Icon("phone", 18)</span>
+                    <div>
+                        <span class="label">Phone</span>
+                        <strong>@supportPhone</strong>
+                    </div>
+                </div>
+
+                <div class="hv-contact-row">
+                    <span class="hv-ico sm amber">@Icon("clock", 18)</span>
+                    <div>
+                        <span class="label">Support hours</span>
+                        <strong>@supportHours</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Final call to action -->
+    <section class="hv-band">
+        <div>
+            <h2>Need help right now?</h2>
+            <p>Our IT team is ready to support you.</p>
+        </div>
+
+        @if (isSignedIn)
+        {
+            <a asp-controller="Tickets" asp-action="Create" class="hv-btn hv-btn-white">
+                @Icon("plus", 18)
+                Create Ticket
+            </a>
+        }
+        else
+        {
+            <a asp-controller="Account" asp-action="Login" class="hv-btn hv-btn-white">
+                @Icon("login", 18)
+                Sign in
+            </a>
+        }
+    </section>
 </div>

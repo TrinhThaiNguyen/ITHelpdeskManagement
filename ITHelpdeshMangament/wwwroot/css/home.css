@@ -1,0 +1,636 @@
+﻿/* ==========================================================
+   Home - wwwroot/css/home.css
+   Palette matches Login / Dashboard / Layout
+   ========================================================== */
+
+.hv-page {
+    padding: 24px 0 48px;
+}
+
+/* ---------- Hero with background ---------- */
+.hv-hero {
+    --hero-photo: none;
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    border-radius: 24px;
+    padding: 64px 48px 72px;
+    color: #fff;
+    background-color: #312e81;
+    background-image: radial-gradient(circle at 18% 22%, rgba(129, 140, 248, 0.55), transparent 42%), radial-gradient(circle at 85% 15%, rgba(168, 85, 247, 0.55), transparent 40%), radial-gradient(circle at 70% 95%, rgba(79, 70, 229, 0.6), transparent 45%), linear-gradient(135deg, #312e81 0%, #4f46e5 55%, #7c3aed 100%);
+    box-shadow: 0 28px 50px -28px rgba(79, 70, 229, 0.8);
+}
+
+    /* Optional photo layer: set --hero-photo on the element */
+    .hv-hero::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -2;
+        background-image: var(--hero-photo);
+        background-size: cover;
+        background-position: center;
+        opacity: 0.25;
+        mix-blend-mode: luminosity;
+    }
+
+    /* Subtle grid pattern */
+    .hv-hero::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background-image: linear-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+        background-size: 48px 48px;
+        -webkit-mask-image: radial-gradient(ellipse at 30% 40%, #000 20%, transparent 75%);
+        mask-image: radial-gradient(ellipse at 30% 40%, #000 20%, transparent 75%);
+        pointer-events: none;
+    }
+
+.hv-hero-inner {
+    position: relative;
+    max-width: 680px;
+}
+
+.hv-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    background: rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(6px);
+}
+
+    .hv-eyebrow::before {
+        content: "";
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #4ade80;
+        box-shadow: 0 0 0 4px rgba(74, 222, 128, 0.25);
+    }
+
+.hv-hero h1 {
+    margin: 20px 0 14px;
+    font-size: clamp(2rem, 4.2vw, 3.1rem);
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+}
+
+.hv-hero p.lead {
+    margin: 0 0 28px;
+    max-width: 560px;
+    font-size: 1.05rem;
+    line-height: 1.65;
+    opacity: 0.92;
+}
+
+/* Search */
+.hv-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 560px;
+    padding: 6px;
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 20px 40px -20px rgba(17, 24, 39, 0.6);
+}
+
+    .hv-search svg {
+        flex-shrink: 0;
+        margin-left: 12px;
+        color: #9ca3af;
+    }
+
+    .hv-search input {
+        flex: 1;
+        min-width: 0;
+        height: 46px;
+        border: 0;
+        outline: 0;
+        font-size: 0.95rem;
+        color: #111827;
+        background: transparent;
+    }
+
+    .hv-search button {
+        height: 46px;
+        padding: 0 22px;
+        border: 0;
+        border-radius: 12px;
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: #fff;
+        background: linear-gradient(135deg, #4f46e5, #7c3aed);
+    }
+
+        .hv-search button:hover {
+            filter: brightness(1.08);
+        }
+
+.hv-cta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 22px;
+}
+
+.hv-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 46px;
+    padding: 0 22px;
+    border-radius: 12px;
+    font-size: 0.92rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: transform 0.15s, box-shadow 0.15s, background 0.15s;
+}
+
+.hv-btn-white {
+    color: #4f46e5;
+    background: #fff;
+    box-shadow: 0 12px 24px -12px rgba(17, 24, 39, 0.6);
+}
+
+    .hv-btn-white:hover {
+        color: #4338ca;
+        transform: translateY(-2px);
+    }
+
+.hv-btn-ghost {
+    color: #fff;
+    border: 1.5px solid rgba(255, 255, 255, 0.5);
+    background: rgba(255, 255, 255, 0.08);
+}
+
+    .hv-btn-ghost:hover {
+        color: #fff;
+        background: rgba(255, 255, 255, 0.18);
+    }
+
+/* Floating glass cards (decorative) */
+.hv-float {
+    position: absolute;
+    right: 48px;
+    top: 50%;
+    width: 280px;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.hv-glass {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 18px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 20px 40px -24px rgba(0, 0, 0, 0.5);
+}
+
+    .hv-glass:nth-child(2) {
+        margin-left: 28px;
+    }
+
+    .hv-glass .ico {
+        width: 40px;
+        height: 40px;
+        flex-shrink: 0;
+        border-radius: 12px;
+        display: grid;
+        place-items: center;
+        background: rgba(255, 255, 255, 0.22);
+    }
+
+    .hv-glass strong {
+        display: block;
+        font-size: 0.9rem;
+    }
+
+    .hv-glass span {
+        font-size: 0.78rem;
+        opacity: 0.85;
+    }
+
+/* ---------- Sections ---------- */
+.hv-section {
+    margin-top: 48px;
+}
+
+.hv-section-head {
+    margin-bottom: 22px;
+    text-align: center;
+}
+
+    .hv-section-head h2 {
+        margin: 0 0 6px;
+        font-size: 1.5rem;
+        font-weight: 800;
+        color: #111827;
+    }
+
+    .hv-section-head p {
+        margin: 0;
+        color: #6b7280;
+    }
+
+/* ---------- Quick actions ---------- */
+.hv-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 18px;
+}
+
+.hv-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 24px;
+    border: 1px solid #eef0f4;
+    border-radius: 18px;
+    background: #fff;
+    color: inherit;
+    text-decoration: none;
+    box-shadow: 0 6px 18px -10px rgba(17, 24, 39, 0.15);
+    transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+}
+
+    .hv-card:hover {
+        transform: translateY(-4px);
+        border-color: #c7d2fe;
+        box-shadow: 0 22px 36px -22px rgba(79, 70, 229, 0.55);
+        color: inherit;
+    }
+
+    .hv-card h3 {
+        margin: 6px 0 0;
+        font-size: 1.05rem;
+        font-weight: 700;
+        color: #111827;
+    }
+
+    .hv-card p {
+        margin: 0;
+        flex: 1;
+        font-size: 0.88rem;
+        line-height: 1.6;
+        color: #6b7280;
+    }
+
+    .hv-card .more {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #4f46e5;
+    }
+
+.hv-ico {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    display: grid;
+    place-items: center;
+    color: #4f46e5;
+    background: #eef2ff;
+}
+
+    .hv-ico.green {
+        color: #16a34a;
+        background: #dcfce7;
+    }
+
+    .hv-ico.amber {
+        color: #d97706;
+        background: #fef3c7;
+    }
+
+    .hv-ico.sky {
+        color: #0284c7;
+        background: #e0f2fe;
+    }
+
+    .hv-ico.violet {
+        color: #7c3aed;
+        background: #f3e8ff;
+    }
+
+    .hv-ico.rose {
+        color: #e11d48;
+        background: #ffe4e6;
+    }
+
+/* ---------- Steps ---------- */
+.hv-steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+    counter-reset: step;
+}
+
+.hv-step {
+    position: relative;
+    padding: 28px 24px 24px;
+    border: 1px solid #eef0f4;
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 6px 18px -10px rgba(17, 24, 39, 0.15);
+}
+
+    .hv-step::before {
+        counter-increment: step;
+        content: counter(step);
+        position: absolute;
+        top: -16px;
+        left: 24px;
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+        color: #fff;
+        background: linear-gradient(135deg, #4f46e5, #7c3aed);
+        box-shadow: 0 10px 18px -8px rgba(79, 70, 229, 0.8);
+    }
+
+    .hv-step h3 {
+        margin: 4px 0 6px;
+        font-size: 1.02rem;
+        font-weight: 700;
+        color: #111827;
+    }
+
+    .hv-step p {
+        margin: 0;
+        font-size: 0.88rem;
+        line-height: 1.6;
+        color: #6b7280;
+    }
+
+/* ---------- Priority guide ---------- */
+.hv-priority {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.hv-pr {
+    padding: 20px;
+    border: 1px solid #eef0f4;
+    border-top-width: 4px;
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 6px 18px -10px rgba(17, 24, 39, 0.15);
+}
+
+    .hv-pr.low {
+        border-top-color: #22c55e;
+    }
+
+    .hv-pr.medium {
+        border-top-color: #0ea5e9;
+    }
+
+    .hv-pr.high {
+        border-top-color: #f59e0b;
+    }
+
+    .hv-pr.critical {
+        border-top-color: #ef4444;
+    }
+
+    .hv-pr h3 {
+        margin: 0 0 6px;
+        font-size: 0.98rem;
+        font-weight: 700;
+    }
+
+    .hv-pr.low h3 {
+        color: #15803d;
+    }
+
+    .hv-pr.medium h3 {
+        color: #0369a1;
+    }
+
+    .hv-pr.high h3 {
+        color: #b45309;
+    }
+
+    .hv-pr.critical h3 {
+        color: #b91c1c;
+    }
+
+    .hv-pr p {
+        margin: 0;
+        font-size: 0.85rem;
+        line-height: 1.55;
+        color: #6b7280;
+    }
+
+.hv-note {
+    margin: 16px 0 0;
+    text-align: center;
+    font-size: 0.82rem;
+    color: #9ca3af;
+}
+
+/* ---------- Support + FAQ ---------- */
+.hv-two {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+}
+
+.hv-panel {
+    padding: 26px;
+    border: 1px solid #eef0f4;
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 6px 18px -10px rgba(17, 24, 39, 0.15);
+}
+
+    .hv-panel h3 {
+        margin: 0 0 14px;
+        font-size: 1.1rem;
+        font-weight: 700;
+        color: #111827;
+    }
+
+.hv-faq details {
+    border-bottom: 1px solid #f1f2f6;
+}
+
+    .hv-faq details:last-child {
+        border-bottom: 0;
+    }
+
+.hv-faq summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 0;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: #111827;
+    cursor: pointer;
+    list-style: none;
+}
+
+    .hv-faq summary::-webkit-details-marker {
+        display: none;
+    }
+
+    .hv-faq summary::after {
+        content: "+";
+        flex-shrink: 0;
+        width: 26px;
+        height: 26px;
+        border-radius: 8px;
+        display: grid;
+        place-items: center;
+        font-size: 1.1rem;
+        color: #4f46e5;
+        background: #eef2ff;
+        transition: transform 0.2s;
+    }
+
+.hv-faq details[open] summary::after {
+    content: "\2212";
+}
+
+.hv-faq details p {
+    margin: 0 0 14px;
+    font-size: 0.88rem;
+    line-height: 1.65;
+    color: #6b7280;
+}
+
+.hv-contact-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 0;
+    border-bottom: 1px solid #f1f2f6;
+}
+
+    .hv-contact-row:last-of-type {
+        border-bottom: 0;
+    }
+
+    .hv-contact-row span.label {
+        display: block;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: #9ca3af;
+    }
+
+    .hv-contact-row a,
+    .hv-contact-row strong {
+        font-size: 0.92rem;
+        font-weight: 600;
+        color: #111827;
+        text-decoration: none;
+    }
+
+        .hv-contact-row a:hover {
+            color: #4f46e5;
+        }
+
+.hv-ico.sm {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+}
+
+/* ---------- Final CTA ---------- */
+.hv-band {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    margin-top: 48px;
+    padding: 36px 40px;
+    border-radius: 22px;
+    color: #fff;
+    background: radial-gradient(circle at 90% 10%, rgba(255, 255, 255, 0.18), transparent 40%), linear-gradient(135deg, #312e81 0%, #4f46e5 55%, #7c3aed 100%);
+    box-shadow: 0 22px 40px -24px rgba(79, 70, 229, 0.8);
+}
+
+    .hv-band h2 {
+        margin: 0 0 4px;
+        font-size: 1.5rem;
+        font-weight: 800;
+    }
+
+    .hv-band p {
+        margin: 0;
+        opacity: 0.9;
+    }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1199.98px) {
+    .hv-float {
+        display: none;
+    }
+}
+
+@media (max-width: 991.98px) {
+    .hv-steps {
+        grid-template-columns: 1fr;
+        gap: 28px;
+    }
+
+    .hv-priority {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .hv-two {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .hv-hero {
+        padding: 40px 22px 44px;
+        border-radius: 20px;
+    }
+
+    .hv-priority {
+        grid-template-columns: 1fr;
+    }
+
+    .hv-band {
+        padding: 28px 22px;
+    }
+
+    .hv-search button {
+        padding: 0 16px;
+    }
+
+    .hv-btn {
+        width: 100%;
+        justify-content: center;
+    }
+}
