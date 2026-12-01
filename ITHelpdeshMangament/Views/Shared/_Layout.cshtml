@@ -1,28 +1,91 @@
-﻿@{
+@{
     var controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
+    var action = ViewContext.RouteData.Values["action"]?.ToString() ?? string.Empty;
 
-    bool IsActive(string controllerName) =>
-        string.Equals(controller, controllerName, StringComparison.OrdinalIgnoreCase);
+    bool IsController(string name) =>
+        string.Equals(controller, name, StringComparison.OrdinalIgnoreCase);
 
-    string NavClass(bool active) => active ? "nav-link active" : "nav-link";
+    bool IsAction(string name) =>
+        string.Equals(action, name, StringComparison.OrdinalIgnoreCase);
+
+    string Active(bool active, string baseClass) => active ? baseClass + " active" : baseClass;
 
     var isSignedIn = !string.IsNullOrWhiteSpace(Context.Session.GetString("AccessToken"));
     var userEmail = Context.Session.GetString("Email") ?? string.Empty;
     var roles = (Context.Session.GetString("Roles") ?? string.Empty)
-    .Split(',', StringSplitOptions.RemoveEmptyEntries);
+        .Split(',', StringSplitOptions.RemoveEmptyEntries);
 
     var userRoles = string.Join(" / ", roles);
 
-    var isAdminOrITStaff = roles.Any(role =>
-        role.Equals("Admin", StringComparison.OrdinalIgnoreCase) ||
-        role.Equals("ITStaff", StringComparison.OrdinalIgnoreCase));
+    var isAdminOrITStaff = isSignedIn && roles.Any(role =>
+        role.Trim().Equals("Admin", StringComparison.OrdinalIgnoreCase) ||
+        role.Trim().Equals("ITStaff", StringComparison.OrdinalIgnoreCase));
 
-    var isRequester = roles.Any(role =>
-        role.Equals("Requester", StringComparison.OrdinalIgnoreCase));
+    var isRequester = isSignedIn && !isAdminOrITStaff && roles.Any(role =>
+        role.Trim().Equals("Requester", StringComparison.OrdinalIgnoreCase));
 
     var userInitial = string.IsNullOrWhiteSpace(userEmail)
         ? "U"
         : userEmail.Trim().Substring(0, 1).ToUpperInvariant();
+
+    var pageTitle = ViewData["Title"]?.ToString() ?? "IT Helpdesk";
+
+    // Create / confirmation pages are part of "Create Ticket", not "Ticket Management"
+    var onCreateTicket = IsController("Tickets") &&
+        (IsAction("Create") || IsAction("CreateConfirmation"));
+
+    Microsoft.AspNetCore.Html.IHtmlContent Icon(string name, int size = 18)
+    {
+        var path = name switch
+        {
+            "home" => "<path d=\"M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/><polyline points=\"9 22 9 12 15 12 15 22\"/>",
+            "chart" => "<line x1=\"18\" y1=\"20\" x2=\"18\" y2=\"10\"/><line x1=\"12\" y1=\"20\" x2=\"12\" y2=\"4\"/><line x1=\"6\" y1=\"20\" x2=\"6\" y2=\"14\"/>",
+            "list" => "<line x1=\"8\" y1=\"6\" x2=\"21\" y2=\"6\"/><line x1=\"8\" y1=\"12\" x2=\"21\" y2=\"12\"/><line x1=\"8\" y1=\"18\" x2=\"21\" y2=\"18\"/><line x1=\"3\" y1=\"6\" x2=\"3.01\" y2=\"6\"/><line x1=\"3\" y1=\"12\" x2=\"3.01\" y2=\"12\"/><line x1=\"3\" y1=\"18\" x2=\"3.01\" y2=\"18\"/>",
+            "refresh" => "<polyline points=\"23 4 23 10 17 10\"/><path d=\"M20.49 15a9 9 0 1 1-2.12-9.36L23 10\"/>",
+            "plus" => "<line x1=\"12\" y1=\"5\" x2=\"12\" y2=\"19\"/><line x1=\"5\" y1=\"12\" x2=\"19\" y2=\"12\"/>",
+            "ticket" => "<path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z\"/><path d=\"M13 5v2M13 17v2M13 11v2\"/>",
+            "bell" => "<path d=\"M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9\"/><path d=\"M13.73 21a2 2 0 0 1-3.46 0\"/>",
+            "shield" => "<path d=\"M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z\"/><polyline points=\"9 12 11 14 15 10\"/>",
+            "menu" => "<line x1=\"3\" y1=\"12\" x2=\"21\" y2=\"12\"/><line x1=\"3\" y1=\"6\" x2=\"21\" y2=\"6\"/><line x1=\"3\" y1=\"18\" x2=\"21\" y2=\"18\"/>",
+            "logout" => "<path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\"/><polyline points=\"16 17 21 12 16 7\"/><line x1=\"21\" y1=\"12\" x2=\"9\" y2=\"12\"/>",
+            "chevron" => "<polyline points=\"6 9 12 15 18 9\"/>",
+            "headset" => "<path d=\"M3 18v-6a9 9 0 0 1 18 0v6\"/><path d=\"M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z\"/>",
+            _ => string.Empty
+        };
+
+        return Html.Raw($"<svg width=\"{size}\" height=\"{size}\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">{path}</svg>");
+    }
+
+    // Shared fragments (used by both shells)
+    Func<dynamic, object> NotificationBell = @<a class="icon-btn" asp-controller="Notifications" asp-action="Index" title="Notifications" aria-label="Notifications">
+        @Icon("bell", 19)
+        <span id="notificationBadge" class="badge rounded-pill bg-danger d-none notif-badge"></span>
+    </a>;
+
+    Func<dynamic, object> UserMenu = @<div class="dropdown">
+        <button class="user-btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <span class="user-avatar">@userInitial</span>
+            <span class="user-email">@(string.IsNullOrWhiteSpace(userEmail) ? "Account" : userEmail)</span>
+            @Icon("chevron", 14)
+        </button>
+
+        <div class="dropdown-menu dropdown-menu-end user-menu">
+            <div class="user-meta">
+                <div class="name">@userEmail</div>
+                @if (!string.IsNullOrWhiteSpace(userRoles))
+                {
+                    <span class="role">@userRoles</span>
+                }
+            </div>
+
+            <form asp-controller="Account" asp-action="Logout" method="post">
+                <button type="submit" class="signout-btn">
+                    @Icon("logout", 16)
+                    Sign out
+                </button>
+            </form>
+        </div>
+    </div>;
 }
 
 <!DOCTYPE html>
@@ -35,312 +98,107 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/layout.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/ITHelpdeshMangament.styles.css" asp-append-version="true" />
-
-    <style>
-        html {
-            position: relative;
-            min-height: 100%;
-        }
-
-        body {
-            margin: 0;
-            margin-bottom: 0;
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-            font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
-            color: #111827;
-            background: #f6f7fb;
-        }
-
-        /* ---------- Navbar ---------- */
-        /* The sticky element must be the <header> itself: a sticky child can only
-           move inside its parent, and the parent <header> is exactly as tall as the navbar. */
-        body > header {
-            position: sticky;
-            top: 0;
-            z-index: 1030;
-        }
-
-            body > header.is-scrolled .app-navbar {
-                box-shadow: 0 10px 25px -15px rgba(17, 24, 39, 0.25);
-            }
-
-        .app-navbar {
-            padding: 10px 0;
-            transition: box-shadow 0.2s ease;
-            background: rgba(255, 255, 255, 0.92);
-            backdrop-filter: blur(10px);
-            border-bottom: 1px solid #eef0f4;
-        }
-
-        .app-navbar .navbar-brand {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            margin: 0;
-            font-size: 1.1rem;
-            font-weight: 700;
-            color: #111827;
-        }
-
-        .brand-mark {
-            width: 38px;
-            height: 38px;
-            border-radius: 12px;
-            display: grid;
-            place-items: center;
-            color: #fff;
-            background: linear-gradient(135deg, #4f46e5, #7c3aed);
-            box-shadow: 0 8px 16px -8px rgba(79, 70, 229, 0.7);
-        }
-
-        .app-navbar .navbar-nav {
-            gap: 4px;
-        }
-
-        .app-navbar .nav-link {
-            padding: 8px 14px;
-            border-radius: 10px;
-            font-size: 0.9rem;
-            font-weight: 500;
-            color: #4b5563;
-            transition: background 0.15s, color 0.15s;
-        }
-
-            .app-navbar .nav-link:hover {
-                color: #4f46e5;
-                background: #f3f4f6;
-            }
-
-            .app-navbar .nav-link.active {
-                color: #4f46e5;
-                font-weight: 600;
-                background: #eef2ff;
-            }
-
-        .app-navbar .navbar-toggler {
-            border: 1.5px solid #e5e7eb;
-            border-radius: 10px;
-            padding: 6px 10px;
-        }
-
-            .app-navbar .navbar-toggler:focus {
-                box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.15);
-            }
-
-        /* ---------- User menu ---------- */
-        .user-btn {
-            display: inline-flex;
-            align-items: center;
-            gap: 10px;
-            padding: 4px 12px 4px 4px;
-            border: 1.5px solid #e5e7eb;
-            border-radius: 999px;
-            background: #fff;
-            color: #111827;
-            font-size: 0.85rem;
-            font-weight: 600;
-            transition: border-color 0.15s, box-shadow 0.15s;
-        }
-
-            .user-btn:hover,
-            .user-btn:focus,
-            .user-btn.show {
-                border-color: #c7d2fe;
-                box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.1);
-                color: #111827;
-            }
-
-            .user-btn::after {
-                display: none;
-            }
-
-        .user-avatar {
-            width: 32px;
-            height: 32px;
-            border-radius: 50%;
-            display: grid;
-            place-items: center;
-            font-size: 0.85rem;
-            font-weight: 700;
-            color: #fff;
-            background: linear-gradient(135deg, #4f46e5, #7c3aed);
-        }
-
-        .user-email {
-            max-width: 180px;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
-
-        .user-menu {
-            min-width: 240px;
-            padding: 8px;
-            border: 1px solid #eef0f4;
-            border-radius: 14px;
-            box-shadow: 0 20px 40px -16px rgba(17, 24, 39, 0.25);
-        }
-
-        .user-menu .user-meta {
-            padding: 10px 12px 12px;
-            border-bottom: 1px solid #eef0f4;
-            margin-bottom: 6px;
-        }
-
-        .user-menu .user-meta .name {
-            font-weight: 600;
-            font-size: 0.88rem;
-            word-break: break-all;
-        }
-
-        .user-menu .user-meta .role {
-            font-size: 0.76rem;
-            color: #9ca3af;
-        }
-
-        .user-menu .dropdown-item,
-        .user-menu .signout-btn {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            width: 100%;
-            padding: 9px 12px;
-            border: 0;
-            border-radius: 10px;
-            background: transparent;
-            font-size: 0.86rem;
-            font-weight: 500;
-            color: #374151;
-            text-align: left;
-        }
-
-            .user-menu .dropdown-item:hover,
-            .user-menu .signout-btn:hover {
-                background: #f3f4f6;
-            }
-
-        .user-menu .signout-btn {
-            color: #dc2626;
-        }
-
-            .user-menu .signout-btn:hover {
-                background: #fef2f2;
-            }
-
-        .btn-signin {
-            display: inline-flex;
-            align-items: center;
-            height: 40px;
-            padding: 0 20px;
-            border: 0;
-            border-radius: 10px;
-            font-size: 0.88rem;
-            font-weight: 600;
-            color: #fff;
-            text-decoration: none;
-            background: linear-gradient(135deg, #4f46e5, #7c3aed);
-            box-shadow: 0 10px 20px -10px rgba(79, 70, 229, 0.7);
-            transition: transform 0.15s, box-shadow 0.15s;
-        }
-
-            .btn-signin:hover {
-                color: #fff;
-                transform: translateY(-1px);
-                box-shadow: 0 14px 24px -10px rgba(79, 70, 229, 0.8);
-            }
-
-        /* ---------- Back to top ---------- */
-        .back-to-top {
-            position: fixed;
-            right: 24px;
-            bottom: 24px;
-            z-index: 1040;
-            width: 46px;
-            height: 46px;
-            display: grid;
-            place-items: center;
-            border: 0;
-            border-radius: 14px;
-            color: #fff;
-            background: linear-gradient(135deg, #4f46e5, #7c3aed);
-            box-shadow: 0 14px 28px -12px rgba(79, 70, 229, 0.8);
-            opacity: 0;
-            visibility: hidden;
-            transform: translateY(10px);
-            transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
-            cursor: pointer;
-        }
-
-            .back-to-top.show {
-                opacity: 1;
-                visibility: visible;
-                transform: translateY(0);
-            }
-
-            .back-to-top:hover {
-                transform: translateY(-2px);
-            }
-
-            .back-to-top:focus-visible {
-                outline: 3px solid rgba(79, 70, 229, 0.35);
-                outline-offset: 2px;
-            }
-
-        /* ---------- Main + footer ---------- */
-        .app-main {
-            flex: 1 0 auto;
-            width: 100%;
-            max-width: 1600px;
-            margin: 0 auto;
-            padding: 8px 16px 24px;
-        }
-
-        .app-footer {
-            flex-shrink: 0;
-            padding: 18px 0;
-            border-top: 1px solid #eef0f4;
-            background: #fff;
-            font-size: 0.82rem;
-            color: #9ca3af;
-        }
-
-            .app-footer a {
-                color: #6b7280;
-                text-decoration: none;
-            }
-
-                .app-footer a:hover {
-                    color: #4f46e5;
-                }
-
-        @@media (max-width: 575.98px) {
-            .app-main {
-                padding: 4px 8px 16px;
-            }
-        }
-    </style>
 
     @await RenderSectionAsync("Styles", required: false)
 </head>
-<body>
-    <header>
+<body class="@(isAdminOrITStaff ? "layout-staff" : "layout-public")">
+
+@if (isAdminOrITStaff)
+{
+    <!-- =====================  ADMIN / IT STAFF SHELL  ===================== -->
+    <div class="shell">
+
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+            <a class="brand" asp-area="" asp-controller="Home" asp-action="Index">
+                <span class="brand-mark">@Icon("headset", 20)</span>
+                IT Helpdesk
+            </a>
+
+            <div class="nav-section">Overview</div>
+            <a class="@Active(IsController("Home") && !IsAction("Privacy"), "side-link")" asp-controller="Home" asp-action="Index">
+                @Icon("home") Home
+            </a>
+            <a class="@Active(IsController("Dashboard"), "side-link")" asp-controller="Dashboard" asp-action="Index">
+                @Icon("chart") Dashboard
+            </a>
+
+            <div class="nav-section">Tickets</div>
+            <a class="@Active(IsController("Tickets") && !onCreateTicket, "side-link")" asp-controller="Tickets" asp-action="Index">
+                @Icon("list") Ticket Management
+            </a>
+            <a class="@Active(IsController("TicketReopenRequests"), "side-link")" asp-controller="TicketReopenRequests" asp-action="Index">
+                @Icon("refresh") Reopen Requests
+            </a>
+            <a class="@Active(onCreateTicket, "side-link")" asp-controller="Tickets" asp-action="Create">
+                @Icon("plus") Create Ticket
+            </a>
+
+            <div class="nav-section">General</div>
+            <a class="@Active(IsController("Notifications"), "side-link")" asp-controller="Notifications" asp-action="Index">
+                @Icon("bell") Notifications
+            </a>
+            <a class="@Active(IsController("Home") && IsAction("Privacy"), "side-link")" asp-controller="Home" asp-action="Privacy">
+                @Icon("shield") Privacy
+            </a>
+
+            <div class="sidebar-foot">
+                <strong>Need a hand?</strong>
+                Open the dashboard to monitor SLA and workload.
+            </div>
+        </aside>
+
+        <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+        <div class="shell-main">
+
+            <!-- Topbar (header) -->
+            <header class="topbar js-sticky">
+                <button type="button" class="icon-btn sidebar-toggle" id="sidebarToggle" aria-label="Open navigation" aria-controls="sidebar">
+                    @Icon("menu", 20)
+                </button>
+
+                <div class="topbar-title">
+                    <div class="crumb">IT Helpdesk</div>
+                    <h1>@pageTitle</h1>
+                </div>
+
+                <div class="topbar-actions">
+                    @NotificationBell(new object())
+                    @UserMenu(new object())
+                </div>
+            </header>
+
+            <!-- Body -->
+            <main role="main" class="shell-content">
+                @RenderBody()
+            </main>
+
+            <!-- Footer -->
+            <footer class="staff-footer">
+                <span>&copy; @DateTime.Now.Year IT Helpdesk Management System</span>
+                <span>
+                    <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+                </span>
+            </footer>
+        </div>
+    </div>
+}
+else
+{
+    <!-- =====================  REQUESTER / GUEST SHELL  ===================== -->
+    <header class="site-header js-sticky">
         <nav class="navbar navbar-expand-md app-navbar">
             <div class="container-fluid px-3 px-lg-4">
 
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">
-                    <span class="brand-mark">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
-                            <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
-                        </svg>
-                    </span>
+                <a class="brand" asp-area="" asp-controller="Home" asp-action="Index">
+                    <span class="brand-mark">@Icon("headset", 20)</span>
                     IT Helpdesk
                 </a>
 
@@ -353,99 +211,43 @@
 
                     <ul class="navbar-nav ms-md-4 mt-3 mt-md-0">
                         <li class="nav-item">
-                            <a class="@NavClass(IsActive("Home") && !string.Equals(ViewContext.RouteData.Values["action"]?.ToString(), "Privacy", StringComparison.OrdinalIgnoreCase))"
-                               asp-controller="Home" asp-action="Index">Home</a>
+                            <a class="@Active(IsController("Home") && !IsAction("Privacy"), "nav-link")" asp-controller="Home" asp-action="Index">Home</a>
                         </li>
 
-                    @if (isSignedIn && isAdminOrITStaff)
-                    {
-                        <li class="nav-item">
-                            <a class="@NavClass(IsActive("Dashboard"))"
-                               asp-controller="Dashboard"
-                               asp-action="Index">Dashboard</a>
-                        </li>
+                        @if (isRequester)
+                        {
+                            <li class="nav-item">
+                                <a class="@Active(IsController("Tickets") && !onCreateTicket, "nav-link")" asp-controller="Tickets" asp-action="MyTickets">My Tickets</a>
+                            </li>
+
+                            <li class="nav-item">
+                                <a class="@Active(onCreateTicket, "nav-link")" asp-controller="Tickets" asp-action="Create">Create Ticket</a>
+                            </li>
+                        }
+
+                        @if (isSignedIn)
+                        {
+                            <li class="nav-item">
+                                <a class="@Active(IsController("Notifications"), "nav-link")" asp-controller="Notifications" asp-action="Index">Notifications</a>
+                            </li>
+                        }
 
                         <li class="nav-item">
-                            <a class="@NavClass(IsActive("Tickets") &&
-                                                !string.Equals(ViewContext.RouteData.Values["action"]?.ToString(),
-                                                "Create", StringComparison.OrdinalIgnoreCase) &&
-                                                !string.Equals(ViewContext.RouteData.Values["action"]?.ToString(),
-                                                "CreateConfirmation", StringComparison.OrdinalIgnoreCase))"
-                               asp-controller="Tickets"
-                               asp-action="Index">Ticket Management</a>
-                        </li>
-
-                        <li class="nav-item">
-                            <a class="@NavClass(IsActive("Tickets") &&
-                                                string.Equals(ViewContext.RouteData.Values["action"]?.ToString(),
-                                                "Create", StringComparison.OrdinalIgnoreCase))"
-                               asp-controller="Tickets"
-                               asp-action="Create">Create Ticket</a>
-                        </li>
-                    }
-                    else if (isSignedIn && isRequester)
-                    {
-                        <li class="nav-item">
-                            <a class="@NavClass(IsActive("Tickets") &&
-                                                string.Equals(ViewContext.RouteData.Values["action"]?.ToString(),
-                                                "MyTickets", StringComparison.OrdinalIgnoreCase))"
-                               asp-controller="Tickets"
-                               asp-action="MyTickets">My Tickets</a>
-                        </li>
-
-                        <li class="nav-item">
-                            <a class="@NavClass(IsActive("Tickets") &&
-                                                string.Equals(ViewContext.RouteData.Values["action"]?.ToString(),
-                                                "Create", StringComparison.OrdinalIgnoreCase))"
-                               asp-controller="Tickets"
-                               asp-action="Create">Create Ticket</a>
-                        </li>
-                    }
-
-                        <li class="nav-item">
-                            <a class="@NavClass(IsActive("Home") && string.Equals(ViewContext.RouteData.Values["action"]?.ToString(), "Privacy", StringComparison.OrdinalIgnoreCase))"
-                               asp-controller="Home" asp-action="Privacy">Privacy</a>
+                            <a class="@Active(IsController("Home") && IsAction("Privacy"), "nav-link")" asp-controller="Home" asp-action="Privacy">Privacy</a>
                         </li>
                     </ul>
 
-                    <div class="mt-3 mt-md-0">
+                    <div class="d-flex align-items-center gap-2 mt-3 mt-md-0">
                         @if (isSignedIn)
                         {
-                            <div class="dropdown">
-                                <button class="user-btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                    <span class="user-avatar">@userInitial</span>
-                                    <span class="user-email">@(string.IsNullOrWhiteSpace(userEmail) ? "Account" : userEmail)</span>
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
-                                </button>
-
-                                <div class="dropdown-menu dropdown-menu-end user-menu">
-                                    <div class="user-meta">
-                                        <div class="name">@userEmail</div>
-                                        @if (!string.IsNullOrWhiteSpace(userRoles))
-                                        {
-                                            <div class="role">@userRoles</div>
-                                        }
-                                    </div>
-
-                                    <form asp-controller="Account" asp-action="Logout" method="post">
-                                        <button type="submit" class="signout-btn">
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                                                <polyline points="16 17 21 12 16 7" />
-                                                <line x1="21" y1="12" x2="9" y2="12" />
-                                            </svg>
-                                            Sign out
-                                        </button>
-                                    </form>
-                                </div>
-                            </div>
+                            @NotificationBell(new object())
+                            @UserMenu(new object())
                         }
                         else
                         {
                             <a class="btn-signin" asp-controller="Account" asp-action="Login">Sign in</a>
                         }
                     </div>
-
                 </div>
             </div>
         </nav>
@@ -455,12 +257,54 @@
         @RenderBody()
     </main>
 
-    <footer class="app-footer">
-        <div class="container-fluid px-3 px-lg-4 d-flex flex-wrap justify-content-between gap-2">
-            <span>&copy; @DateTime.Now.Year IT Helpdesk Management System</span>
-            <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+    <footer class="site-footer">
+        <div class="container-fluid px-3 px-lg-4">
+            <div class="footer-top">
+                <div>
+                    <a class="brand" asp-area="" asp-controller="Home" asp-action="Index">
+                        <span class="brand-mark">@Icon("headset", 20)</span>
+                        IT Helpdesk
+                    </a>
+                    <p>
+                        A single place to report IT issues, request support and follow every step
+                        until your problem is resolved.
+                    </p>
+                </div>
+
+                <div>
+                    <h6>Quick links</h6>
+                    <ul>
+                        <li><a asp-controller="Home" asp-action="Index">Home</a></li>
+                        @if (isRequester)
+                        {
+                            <li><a asp-controller="Tickets" asp-action="MyTickets">My Tickets</a></li>
+                            <li><a asp-controller="Tickets" asp-action="Create">Create Ticket</a></li>
+                        }
+                        else if (!isSignedIn)
+                        {
+                            <li><a asp-controller="Account" asp-action="Login">Sign in</a></li>
+                        }
+                        <li><a asp-controller="Home" asp-action="Privacy">Privacy Policy</a></li>
+                    </ul>
+                </div>
+
+                <div>
+                    <div>
+                        <h6>Support</h6>
+                        <ul>
+                            <li><span style="font-size:0.86rem;">IT Helpdesk Support</span></li>
+                            <li><span style="font-size:0.86rem;">Mon - Fri, 08:00 - 17:30</span></li>
+                        </ul>
+                    </div>
+            </div>
+
+            <div class="footer-bottom">
+                <span>&copy; @DateTime.Now.Year IT Helpdesk Management System. All rights reserved.</span>
+                <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+            </div>
         </div>
     </footer>
+}
 
     <button type="button"
             id="backToTop"
@@ -479,21 +323,26 @@
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
 
+    <script src="~/lib/microsoft-signalr/signalr.min.js"
+            asp-append-version="true"></script>
+
+    <script src="~/js/notification.js" asp-append-version="true"></script>
+
     <script>
         (function () {
-            var header = document.querySelector('body > header');
+            var sticky = document.querySelector('.js-sticky');
             var backToTop = document.getElementById('backToTop');
+            var toggle = document.getElementById('sidebarToggle');
+            var backdrop = document.getElementById('sidebarBackdrop');
 
             function onScroll() {
                 var y = window.scrollY || document.documentElement.scrollTop;
+                if (sticky) sticky.classList.toggle('is-scrolled', y > 8);
+                if (backToTop) backToTop.classList.toggle('show', y > 300);
+            }
 
-                if (header) {
-                    header.classList.toggle('is-scrolled', y > 8);
-                }
-
-                if (backToTop) {
-                    backToTop.classList.toggle('show', y > 300);
-                }
+            function setSidebar(open) {
+                document.body.classList.toggle('sidebar-open', open);
             }
 
             if (backToTop) {
@@ -502,10 +351,25 @@
                 });
             }
 
+            if (toggle) {
+                toggle.addEventListener('click', function () {
+                    setSidebar(!document.body.classList.contains('sidebar-open'));
+                });
+            }
+
+            if (backdrop) {
+                backdrop.addEventListener('click', function () { setSidebar(false); });
+            }
+
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') setSidebar(false);
+            });
+
             window.addEventListener('scroll', onScroll, { passive: true });
             onScroll();
         })();
     </script>
+
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
