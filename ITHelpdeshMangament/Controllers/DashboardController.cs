@@ -1,6 +1,7 @@
 
 using ITHelpdeshMangament.Models.Dashboard;
 using ITHelpdeshMangament.Services.Dashboard;
+using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ITHelpdeshMangament.Controllers;
@@ -47,6 +48,34 @@ public class DashboardController : Controller
 
         return true;
     }
+
+
+    private async Task<T> GetDashboardDataAsync<T>(
+        Task<T> apiTask,
+        T fallback,
+        string dataName,
+        ConcurrentBag<string> failedSections)
+    {
+        try
+        {
+            return await apiTask;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            throw;
+        }
+        catch (OperationCanceledException)
+            when (HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            failedSections.Add(dataName);
+            return fallback;
+        }
+    }
+
 
     [HttpGet]
     public async Task<IActionResult> Index(
@@ -187,45 +216,104 @@ public class DashboardController : Controller
                     cancellationToken);
 
             // Wait for all API requests to complete
+            var failedSections = new ConcurrentBag<string>();
+
+            var summaryResultTask = GetDashboardDataAsync(
+                summaryTask, null, "Ticket Summary", failedSections);
+
+            var slaSummaryResultTask = GetDashboardDataAsync(
+                slaSummaryTask, null, "SLA Summary", failedSections);
+
+            var priorityResultTask = GetDashboardDataAsync(
+                priorityTask, new(), "Priority Statistics", failedSections);
+
+            var departmentsResultTask = GetDashboardDataAsync(
+                departmentsTask, new(), "Department Statistics", failedSections);
+
+            var trendsResultTask = GetDashboardDataAsync(
+                trendsTask, new(), "Ticket Trends", failedSections);
+
+            var statusDistributionResultTask = GetDashboardDataAsync(
+                statusDistributionTask, new(), "Ticket Status Distribution", failedSections);
+
+            var reopenSummaryResultTask = GetDashboardDataAsync(
+                reopenSummaryTask, new(), "Reopen Request Summary", failedSections);
+
+            var reopenTrendsResultTask = GetDashboardDataAsync(
+                reopenTrendsTask, new(), "Reopen Request Trends", failedSections);
+
+            var slaPriorityResultTask = GetDashboardDataAsync(
+                slaPriorityTask, new(), "SLA Priority Statistics", failedSections);
+
+            var slaTrendsResultTask = GetDashboardDataAsync(
+                slaTrendsTask, new(), "SLA Trends", failedSections);
+
+            var ticketAgingResultTask = GetDashboardDataAsync(
+                ticketAgingTask, new(), "Ticket Aging", failedSections);
+
+            var unassignedTicketsResultTask = GetDashboardDataAsync(
+                unassignedTicketsTask, new(), "Unassigned Tickets", failedSections);
+
+            var overdueTicketsResultTask = GetDashboardDataAsync(
+                overdueTicketsTask, new(), "Overdue Tickets", failedSections);
+
+            var staffWorkloadResultTask = GetDashboardDataAsync(
+                staffWorkloadTask, new(), "Staff Workload", failedSections);
+
+            var staffPerformanceResultTask = GetDashboardDataAsync(
+                staffPerformanceTask, new(), "Staff Performance", failedSections);
+
+            var departmentPerformanceResultTask = GetDashboardDataAsync(
+                departmentPerformanceTask, new(), "Department Performance", failedSections);
+
             await Task.WhenAll(
-                summaryTask,
-                slaSummaryTask,
-                priorityTask,
-                departmentsTask,
-                trendsTask,
-                statusDistributionTask,
-                reopenSummaryTask,
-                reopenTrendsTask,
-                slaPriorityTask,
-                slaTrendsTask,
-                ticketAgingTask,
-                unassignedTicketsTask,
-                overdueTicketsTask,
-                staffWorkloadTask,
-                staffPerformanceTask,
-                departmentPerformanceTask);
+                summaryResultTask,
+                slaSummaryResultTask,
+                priorityResultTask,
+                departmentsResultTask,
+                trendsResultTask,
+                statusDistributionResultTask,
+                reopenSummaryResultTask,
+                reopenTrendsResultTask,
+                slaPriorityResultTask,
+                slaTrendsResultTask,
+                ticketAgingResultTask,
+                unassignedTicketsResultTask,
+                overdueTicketsResultTask,
+                staffWorkloadResultTask,
+                staffPerformanceResultTask,
+                departmentPerformanceResultTask);
 
-            // Retrieve API results
-            var summary = await summaryTask;
-            var slaSummary = await slaSummaryTask;
-            var priority = await priorityTask;
-            var departments = await departmentsTask;
-            var trends = await trendsTask;
-            var statusDistribution = await statusDistributionTask;
+            // Retrieve API results safely
+            var summary = await summaryResultTask;
+            var slaSummary = await slaSummaryResultTask;
+            var priority = await priorityResultTask;
+            var departments = await departmentsResultTask;
+            var trends = await trendsResultTask;
+            var statusDistribution = await statusDistributionResultTask;
 
-            var reopenSummary = await reopenSummaryTask;
-            var reopenTrends = await reopenTrendsTask;
+            var reopenSummary = await reopenSummaryResultTask;
+            var reopenTrends = await reopenTrendsResultTask;
 
-            var slaPriority = await slaPriorityTask;
-            var slaTrends = await slaTrendsTask;
+            var slaPriority = await slaPriorityResultTask;
+            var slaTrends = await slaTrendsResultTask;
 
-            var ticketAging = await ticketAgingTask;
-            var unassignedTickets = await unassignedTicketsTask;
-            var overdueTickets = await overdueTicketsTask;
+            var ticketAging = await ticketAgingResultTask;
+            var unassignedTickets = await unassignedTicketsResultTask;
+            var overdueTickets = await overdueTicketsResultTask;
 
-            var staffWorkload = await staffWorkloadTask;
-            var staffPerformance = await staffPerformanceTask;
-            var departmentPerformance = await departmentPerformanceTask;
+            var staffWorkload = await staffWorkloadResultTask;
+            var staffPerformance = await staffPerformanceResultTask;
+            var departmentPerformance = await departmentPerformanceResultTask;
+
+            // Report partial loading failures
+            if (failedSections.Count > 0)
+            {
+                ViewBag.ErrorMessage =
+                    "Some dashboard sections could not be loaded: " +
+                    string.Join(", ", failedSections) +
+                    ". Please try again later.";
+            }
 
 
             var model = new DashboardViewModel
@@ -280,6 +368,13 @@ public class DashboardController : Controller
             HttpContext.Session.Clear();
             return RedirectToAction("Login", "Account");
         }
+
+        catch (OperationCanceledException)
+            when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+
         catch (HttpRequestException)
         {
             ViewBag.ErrorMessage =
@@ -350,7 +445,12 @@ public class DashboardController : Controller
 
             return RedirectToAction(
                 nameof(Index),
-                new { range = "Last30Days" });
+                new
+                {
+                    range = "Custom",
+                    fromDate,
+                    toDate
+                });
         }
         catch (TaskCanceledException)
             when (!cancellationToken.IsCancellationRequested)
@@ -360,7 +460,12 @@ public class DashboardController : Controller
 
             return RedirectToAction(
                 nameof(Index),
-                new { range = "Last30Days" });
+                new
+                {
+                    range = "Custom",
+                    fromDate,
+                    toDate
+                });
         }
     }
 
@@ -409,7 +514,12 @@ public class DashboardController : Controller
 
             return RedirectToAction(
                 nameof(Index),
-                new { range = "Last30Days" });
+                new
+                {
+                    range = "Custom",
+                    fromDate,
+                    toDate
+                });
         }
         catch (TaskCanceledException)
             when (!cancellationToken.IsCancellationRequested)
@@ -419,7 +529,12 @@ public class DashboardController : Controller
 
             return RedirectToAction(
                 nameof(Index),
-                new { range = "Last30Days" });
+                new
+                {
+                    range = "Custom",
+                    fromDate,
+                    toDate
+                });
         }
     }
 
@@ -468,7 +583,12 @@ public class DashboardController : Controller
 
             return RedirectToAction(
                 nameof(Index),
-                new { range = "Last30Days" });
+                new
+                {
+                    range = "Custom",
+                    fromDate,
+                    toDate
+                });
         }
         catch (TaskCanceledException)
             when (!cancellationToken.IsCancellationRequested)
@@ -478,7 +598,12 @@ public class DashboardController : Controller
 
             return RedirectToAction(
                 nameof(Index),
-                new { range = "Last30Days" });
+                new
+                {
+                    range = "Custom",
+                    fromDate,
+                    toDate
+                });
         }
     }
 
@@ -527,7 +652,12 @@ public class DashboardController : Controller
 
             return RedirectToAction(
                 nameof(Index),
-                new { range = "Last30Days" });
+                new
+                {
+                    range = "Custom",
+                    fromDate,
+                    toDate
+                });
         }
         catch (TaskCanceledException)
             when (!cancellationToken.IsCancellationRequested)
@@ -537,7 +667,12 @@ public class DashboardController : Controller
 
             return RedirectToAction(
                 nameof(Index),
-                new { range = "Last30Days" });
+                new
+                {
+                    range = "Custom",
+                    fromDate,
+                    toDate
+                });
         }
     }
 
