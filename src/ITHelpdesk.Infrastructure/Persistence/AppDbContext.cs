@@ -1,4 +1,4 @@
-
+﻿
 using ITHelpdesk.Domain.Entities;
 using ITHelpdesk.Infrastructure.Identity;
 using ITHelpdesk.Infrastructure.Persistence.Configurations;
@@ -38,6 +38,10 @@ public class AppDbContext
 
     public DbSet<Notification> Notifications => Set<Notification>();
 
+    public DbSet<KnowledgeArticle> KnowledgeArticles => Set<KnowledgeArticle>();
+
+    public DbSet<KnowledgeArticleFeedback> KnowledgeArticleFeedbacks
+        => Set<KnowledgeArticleFeedback>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

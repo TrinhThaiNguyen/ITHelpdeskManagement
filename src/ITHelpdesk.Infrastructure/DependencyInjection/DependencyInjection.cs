@@ -132,6 +132,8 @@ public static class DependencyInjection
         services.AddScoped<ITicketRepository, TicketRepository>();
         services.AddScoped<IDepartmentRepository, DepartmentRepository>();
         services.AddScoped<ITicketCategoryRepository, TicketCategoryRepository>();
+        services.AddScoped<IKnowledgeArticleService, KnowledgeArticleService>();
+        services.AddScoped<IKnowledgeArticleRepository, KnowledgeArticleRepository>();
         services.AddScoped<ITicketHistoryRepository, TicketHistoryRepository>();
         services.AddScoped<ISlaPolicyRepository, SlaPolicyRepository>();
         services.AddScoped<ITicketCommentRepository, TicketCommentRepository>();
