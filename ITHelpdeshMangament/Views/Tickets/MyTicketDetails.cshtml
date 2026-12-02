@@ -80,6 +80,8 @@
             "activity" => "<polyline points=\"22 12 18 12 15 21 9 3 6 12 2 12\"/>",
             "arrow" => "<line x1=\"5\" y1=\"12\" x2=\"19\" y2=\"12\"/><polyline points=\"12 5 19 12 12 19\"/>",
             "refresh" => "<polyline points=\"23 4 23 10 17 10\"/><path d=\"M20.49 15a9 9 0 1 1-2.12-9.36L23 10\"/>",
+            "upload" => "<polyline points=\"16 16 12 12 8 16\"/><line x1=\"12\" y1=\"12\" x2=\"12\" y2=\"21\"/><path d=\"M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3\"/>",
+            "x" => "<line x1=\"18\" y1=\"6\" x2=\"6\" y2=\"18\"/><line x1=\"6\" y1=\"6\" x2=\"18\" y2=\"18\"/>",
             "alert" => "<circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"12\" y1=\"8\" x2=\"12\" y2=\"12\"/><line x1=\"12\" y1=\"16\" x2=\"12.01\" y2=\"16\"/>",
             _ => string.Empty
         };
@@ -342,6 +344,49 @@
                         }
                     </div>
                 }
+
+                <form asp-controller="Tickets"
+                      asp-action="MyTicketAttachmentUpload"
+                      asp-route-id="@Model.Id"
+                      method="post"
+                      enctype="multipart/form-data"
+                      class="attachment-upload-form"
+                      id="uploadForm"
+                      data-max-bytes="10485760">
+
+                    <label for="myTicketAttachment" class="dropzone" id="dropzone">
+                        <span class="dz-icon">@Icon("upload", 24)</span>
+                        <span class="dz-title"><strong>Click to choose a file</strong> or drag and drop</span>
+                        <span class="dz-hint">PDF, PNG, JPG, JPEG, TXT, DOCX, XLSX &middot; Maximum 10 MB</span>
+                    </label>
+
+                    <input type="file"
+                           id="myTicketAttachment"
+                           name="file"
+                           class="visually-hidden"
+                           accept=".pdf,.png,.jpg,.jpeg,.txt,.docx,.xlsx"
+                           required />
+
+                    <div class="selected-file" id="selectedFile" hidden>
+                        <span class="file-badge" id="selectedExt">FILE</span>
+
+                        <div class="file-info">
+                            <strong id="selectedName"></strong>
+                            <span id="selectedSize"></span>
+                        </div>
+
+                        <button type="button" class="file-remove" id="removeFile" aria-label="Remove selected file" title="Remove">
+                            @Icon("x", 16)
+                        </button>
+                    </div>
+
+                    <p class="upload-error" id="uploadError" role="alert" hidden></p>
+
+                    <button type="submit" class="btn-gradient" id="uploadButton" disabled>
+                        @Icon("upload", 16)
+                        <span class="btn-text">Upload File</span>
+                    </button>
+                </form>
             </section>
             </div>
 
@@ -627,8 +672,122 @@
                 });
             });
 
-            var hash = (location.hash || '').replace('#', '');
-            if (hash) activate(hash);
+            // Open the tab from the URL hash, or the tab remembered before a form post
+            var wanted = (location.hash || '').replace('#', '');
+            try {
+                var saved = sessionStorage.getItem('td-tab');
+                if (!wanted && saved) wanted = saved;
+                sessionStorage.removeItem('td-tab');
+            } catch (e) { }
+            if (wanted) activate(wanted);
+
+            document.querySelectorAll('.tab-panel form').forEach(function (f) {
+                f.addEventListener('submit', function () {
+                    var panel = f.closest('.tab-panel');
+                    if (!panel) return;
+                    try { sessionStorage.setItem('td-tab', panel.id.replace('panel-', '')); } catch (e) { }
+                });
+            });
+        })();
+    </script>
+    <script>
+        (function () {
+            var form = document.getElementById('uploadForm');
+            if (!form) return;
+
+            var input = document.getElementById('myTicketAttachment');
+            var zone = document.getElementById('dropzone');
+            var box = document.getElementById('selectedFile');
+            var nameEl = document.getElementById('selectedName');
+            var sizeEl = document.getElementById('selectedSize');
+            var extEl = document.getElementById('selectedExt');
+            var errorEl = document.getElementById('uploadError');
+            var button = document.getElementById('uploadButton');
+            var remove = document.getElementById('removeFile');
+
+            var maxBytes = parseInt(form.getAttribute('data-max-bytes'), 10) || 10485760;
+            var allowed = ['pdf', 'png', 'jpg', 'jpeg', 'txt', 'docx', 'xlsx'];
+
+            function formatSize(bytes) {
+                return bytes >= 1048576
+                    ? (bytes / 1048576).toFixed(1) + ' MB'
+                    : (bytes / 1024).toFixed(1) + ' KB';
+            }
+
+            function showError(message) {
+                errorEl.textContent = message;
+                errorEl.hidden = !message;
+            }
+
+            function reset() {
+                input.value = '';
+                box.hidden = true;
+                button.disabled = true;
+            }
+
+            function handle(file) {
+                showError('');
+                if (!file) { reset(); return; }
+
+                var ext = (file.name.split('.').pop() || '').toLowerCase();
+
+                if (allowed.indexOf(ext) === -1) {
+                    reset();
+                    showError('This file type is not allowed. Use PDF, PNG, JPG, JPEG, TXT, DOCX or XLSX.');
+                    return;
+                }
+
+                if (file.size > maxBytes) {
+                    reset();
+                    showError('The file is too large. Maximum size is 10 MB.');
+                    return;
+                }
+
+                nameEl.textContent = file.name;
+                sizeEl.textContent = formatSize(file.size);
+                extEl.textContent = ext.toUpperCase();
+                box.hidden = false;
+                button.disabled = false;
+            }
+
+            input.addEventListener('change', function () {
+                handle(input.files && input.files[0]);
+            });
+
+            ['dragenter', 'dragover'].forEach(function (evt) {
+                zone.addEventListener(evt, function (e) {
+                    e.preventDefault();
+                    zone.classList.add('dragover');
+                });
+            });
+
+            ['dragleave', 'drop'].forEach(function (evt) {
+                zone.addEventListener(evt, function (e) {
+                    e.preventDefault();
+                    zone.classList.remove('dragover');
+                });
+            });
+
+            zone.addEventListener('drop', function (e) {
+                var files = e.dataTransfer && e.dataTransfer.files;
+                if (!files || !files.length) return;
+                try {
+                    var dt = new DataTransfer();
+                    dt.items.add(files[0]);
+                    input.files = dt.files;
+                } catch (err) { }
+                handle(files[0]);
+            });
+
+            remove.addEventListener('click', function () {
+                reset();
+                showError('');
+            });
+
+            form.addEventListener('submit', function () {
+                button.disabled = true;
+                button.querySelector('.btn-text').textContent = 'Uploading...';
+            });
         })();
     </script>
     <script>

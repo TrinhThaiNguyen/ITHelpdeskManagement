@@ -222,6 +222,111 @@ public class TicketApiService
             cancellationToken) ?? [];
     }
 
+    public async Task<Guid> UploadTicketAttachmentAsync(
+    Guid ticketId,
+    IFormFile file,
+    CancellationToken cancellationToken = default)
+    {
+        if (ticketId == Guid.Empty)
+        {
+            throw new ArgumentException(
+                "Ticket ID cannot be empty.",
+                nameof(ticketId));
+        }
+
+        if (file == null || file.Length <= 0)
+        {
+            throw new ArgumentException("Please select a file.");
+        }
+
+        const long maxFileSize = 10 * 1024 * 1024;
+
+        if (file.Length > maxFileSize)
+        {
+            throw new ArgumentException(
+                "File size must not exceed 10 MB.");
+        }
+
+        var allowedExtensions = new HashSet<string>(
+            StringComparer.OrdinalIgnoreCase)
+    {
+        ".pdf", ".png", ".jpg", ".jpeg",
+        ".txt", ".docx", ".xlsx"
+    };
+
+        var extension = Path.GetExtension(file.FileName);
+
+        if (!allowedExtensions.Contains(extension))
+        {
+            throw new ArgumentException(
+                "File extension is not allowed.");
+        }
+
+        if (Path.GetFileName(file.FileName).Length > 255)
+        {
+            throw new ArgumentException(
+                "File name cannot exceed 255 characters.");
+        }
+
+        var token = _httpContextAccessor.HttpContext?
+            .Session.GetString("AccessToken");
+
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            throw new UnauthorizedAccessException(
+                "Authentication session has expired.");
+        }
+
+        using var content = new MultipartFormDataContent();
+
+        await using var fileStream = file.OpenReadStream();
+
+        using var streamContent = new StreamContent(fileStream);
+
+        streamContent.Headers.ContentType =
+            new MediaTypeHeaderValue(
+                string.IsNullOrWhiteSpace(file.ContentType)
+                    ? "application/octet-stream"
+                    : file.ContentType);
+
+        content.Add(streamContent, "file", Path.GetFileName(file.FileName));
+
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"api/tickets/{ticketId}/attachments")
+        {
+            Content = content
+        };
+
+        request.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", token);
+
+        using var response = await _httpClient.SendAsync(
+            request,
+            cancellationToken);
+
+        if (response.StatusCode == HttpStatusCode.Unauthorized ||
+            response.StatusCode == HttpStatusCode.Forbidden)
+        {
+            throw new UnauthorizedAccessException(
+                "You are not authorized to upload this attachment.");
+        }
+
+        response.EnsureSuccessStatusCode();
+
+        var result = await response.Content.ReadFromJsonAsync<JsonElement>(
+            JsonOptions,
+            cancellationToken);
+
+        if (!result.TryGetProperty("attachmentId", out var attachmentIdElement) ||
+            !Guid.TryParse(attachmentIdElement.GetString(), out var attachmentId))
+        {
+            throw new InvalidOperationException(
+                "The API did not return a valid attachment ID.");
+        }
+
+        return attachmentId;
+    }
 
     public async Task<(byte[] Content, string ContentType, string FileName)>
         DownloadTicketAttachmentAsync(

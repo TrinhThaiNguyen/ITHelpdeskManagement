@@ -80,6 +80,11 @@
             ? date.Value.ToLocalTime().ToString("MMM dd, yyyy, HH:mm", inv)
             : "Not available";
 
+    string FormatSize(long bytes) =>
+        bytes >= 1024 * 1024
+            ? $"{(bytes / 1048576.0).ToString("N1", inv)} MB"
+            : $"{(bytes / 1024.0).ToString("N1", inv)} KB";
+
     Microsoft.AspNetCore.Html.IHtmlContent Icon(string name, int size = 18)
     {
         var path = name switch
@@ -97,6 +102,9 @@
             "send" => "<line x1=\"22\" y1=\"2\" x2=\"11\" y2=\"13\"/><polygon points=\"22 2 15 22 11 13 2 9 22 2\"/>",
             "lock" => "<rect x=\"3\" y=\"11\" width=\"18\" height=\"11\" rx=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/>",
             "check" => "<polyline points=\"20 6 9 17 4 12\"/>",
+            "upload" => "<polyline points=\"16 16 12 12 8 16\"/><line x1=\"12\" y1=\"12\" x2=\"12\" y2=\"21\"/><path d=\"M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3\"/>",
+            "x" => "<line x1=\"18\" y1=\"6\" x2=\"6\" y2=\"18\"/><line x1=\"6\" y1=\"6\" x2=\"18\" y2=\"18\"/>",
+            "download" => "<path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><polyline points=\"7 10 12 15 17 10\"/><line x1=\"12\" y1=\"15\" x2=\"12\" y2=\"3\"/>",
             "alert" => "<circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"12\" y1=\"8\" x2=\"12\" y2=\"12\"/><line x1=\"12\" y1=\"16\" x2=\"12.01\" y2=\"16\"/>",
             "arrow" => "<line x1=\"5\" y1=\"12\" x2=\"19\" y2=\"12\"/><polyline points=\"12 5 19 12 12 19\"/>",
             "activity" => "<polyline points=\"22 12 18 12 15 21 9 3 6 12 2 12\"/>",
@@ -185,6 +193,41 @@
         }
     </div>
 
+    <!-- Key facts -->
+    <div class="meta-strip">
+        <div class="meta-item">
+            <span class="meta-icon amber">@Icon("folder", 18)</span>
+            <div>
+                <span class="field-label">Category</span>
+                <p class="field-value">@Model.CategoryName</p>
+            </div>
+        </div>
+
+        <div class="meta-item">
+            <span class="meta-icon sky">@Icon("users", 18)</span>
+            <div>
+                <span class="field-label">Department</span>
+                <p class="field-value">@Model.DepartmentName</p>
+            </div>
+        </div>
+
+        <div class="meta-item">
+            <span class="meta-icon violet">@Icon("clock", 18)</span>
+            <div>
+                <span class="field-label">Created</span>
+                <p class="field-value">@FormatDate(Model.CreatedAt)</p>
+            </div>
+        </div>
+
+        <div class="meta-item">
+            <span class="meta-icon green">@Icon("refresh", 18)</span>
+            <div>
+                <span class="field-label">Last updated</span>
+                <p class="field-value">@FormatDate(Model.UpdatedAt)</p>
+            </div>
+        </div>
+    </div>
+
     <div class="td-grid">
 
         <!-- ========== Main column ========== -->
@@ -204,59 +247,20 @@
                 </div>
             </section>
 
-            <!-- Attachments -->
-            <section class="td-card">
-                <div class="card-head">
-                    <span class="card-icon sky">@Icon("paperclip")</span>
-                    <h2>Attachments</h2>
-                    <span class="count-chip">@Model.Attachments.Count</span>
-                </div>
+            <!-- Tabs -->
+            <div class="td-tabs" role="tablist">
+                <button type="button" class="td-tab active" role="tab" id="tab-comments" data-tab="comments" aria-selected="true">
+                    @Icon("chat", 16) Comments <span class="tab-count">@Model.Comments.Count</span>
+                </button>
+                <button type="button" class="td-tab" role="tab" id="tab-attachments" data-tab="attachments" aria-selected="false">
+                    @Icon("paperclip", 16) Attachments <span class="tab-count">@Model.Attachments.Count</span>
+                </button>
+                <button type="button" class="td-tab" role="tab" id="tab-history" data-tab="history" aria-selected="false">
+                    @Icon("activity", 16) History <span class="tab-count">@Model.Histories.Count</span>
+                </button>
+            </div>
 
-                @if (Model.Attachments.Count > 0)
-                {
-                    <div class="attachment-list">
-                        @foreach (var attachment in Model.Attachments.OrderByDescending(x => x.CreatedAt))
-                        {
-                            var extension = System.IO.Path.GetExtension(attachment.FileName)
-                                .TrimStart('.')
-                                .ToUpperInvariant();
-
-                            <div class="attachment-item">
-                                <div class="file-badge">
-                                    @(string.IsNullOrWhiteSpace(extension) ? "FILE" : extension)
-                                </div>
-
-                                <div class="file-info">
-                                    <strong title="@attachment.FileName">
-                                        @attachment.FileName
-                                    </strong>
-                                    <span>
-                                        @attachment.ContentType
-                                        · @((attachment.FileSizeBytes / 1024.0).ToString("N1", inv)) KB
-                                        · @FormatDate(attachment.CreatedAt)
-                                    </span>
-                                </div>
-
-                                <a asp-action="TicketAttachmentDownload"
-                                   asp-controller="Tickets"
-                                   asp-route-id="@Model.Id"
-                                   asp-route-attachmentId="@attachment.Id"
-                                   class="btn-download">
-                                    @Icon("arrow", 14)
-                                    Download
-                                </a>
-                            </div>
-                        }
-                    </div>
-                }
-                else
-                {
-                    <p class="field-label">No attachments uploaded.</p>
-                }
-            </section>
-
-
-
+            <div class="tab-panel active" id="panel-comments" role="tabpanel" aria-labelledby="tab-comments">
             <!-- Comments -->
             <section class="td-card">
                 <div class="card-head">
@@ -327,7 +331,104 @@
                     }
                 </div>
             </section>
+            </div>
 
+            <div class="tab-panel" id="panel-attachments" role="tabpanel" aria-labelledby="tab-attachments">
+            <!-- Attachments -->
+            <section class="td-card">
+                <div class="card-head">
+                    <span class="card-icon sky">@Icon("paperclip")</span>
+                    <h2>Attachments</h2>
+                    <span class="count-chip">@Model.Attachments.Count</span>
+                </div>
+
+                @if (Model.Attachments.Count > 0)
+                {
+                    <div class="attachment-list">
+                        @foreach (var attachment in Model.Attachments.OrderByDescending(x => x.CreatedAt))
+                        {
+                            var extension = System.IO.Path.GetExtension(attachment.FileName)
+                                .TrimStart('.')
+                                .ToUpperInvariant();
+
+                            <div class="attachment-item">
+                                <div class="file-badge">
+                                    @(string.IsNullOrWhiteSpace(extension) ? "FILE" : extension)
+                                </div>
+
+                                <div class="file-info">
+                                    <strong title="@attachment.FileName">
+                                        @attachment.FileName
+                                    </strong>
+                                    <span>
+                                        @FormatSize(attachment.FileSizeBytes)
+                                        &middot; @FormatDate(attachment.CreatedAt)
+                                    </span>
+                                </div>
+
+                                <a asp-action="TicketAttachmentDownload"
+                                   asp-controller="Tickets"
+                                   asp-route-id="@Model.Id"
+                                   asp-route-attachmentId="@attachment.Id"
+                                   class="btn-download">
+                                    @Icon("download", 15)
+                                    Download
+                                </a>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <p class="empty-section">No attachments uploaded.</p>
+                }
+
+                <form asp-controller="Tickets"
+                      asp-action="TicketAttachmentUpload"
+                      asp-route-id="@Model.Id"
+                      method="post"
+                      enctype="multipart/form-data"
+                      class="attachment-upload-form"
+                      id="uploadForm"
+                      data-max-bytes="10485760">
+
+                    <label for="ticketAttachment" class="dropzone" id="dropzone">
+                        <span class="dz-icon">@Icon("upload", 24)</span>
+                        <span class="dz-title"><strong>Click to choose a file</strong> or drag and drop</span>
+                        <span class="dz-hint">PDF, PNG, JPG, JPEG, TXT, DOCX, XLSX &middot; Maximum 10 MB</span>
+                    </label>
+
+                    <input type="file"
+                           id="ticketAttachment"
+                           name="file"
+                           class="visually-hidden"
+                           accept=".pdf,.png,.jpg,.jpeg,.txt,.docx,.xlsx"
+                           required />
+
+                    <div class="selected-file" id="selectedFile" hidden>
+                        <span class="file-badge" id="selectedExt">FILE</span>
+
+                        <div class="file-info">
+                            <strong id="selectedName"></strong>
+                            <span id="selectedSize"></span>
+                        </div>
+
+                        <button type="button" class="file-remove" id="removeFile" aria-label="Remove selected file" title="Remove">
+                            @Icon("x", 16)
+                        </button>
+                    </div>
+
+                    <p class="upload-error" id="uploadError" role="alert" hidden></p>
+
+                    <button type="submit" class="btn-gradient" id="uploadButton" disabled>
+                        @Icon("upload", 16)
+                        <span class="btn-text">Upload File</span>
+                    </button>
+                </form>
+            </section>
+            </div>
+
+            <div class="tab-panel" id="panel-history" role="tabpanel" aria-labelledby="tab-history">
             <!-- Activity history -->
             <section class="td-card">
                 <div class="card-head">
@@ -384,6 +485,7 @@
                     <p class="empty-section">No activity history available.</p>
                 }
             </section>
+            </div>
 
         </div>
 
@@ -419,23 +521,6 @@
                     </form>
                 </section>
             }
-
-            <section class="td-card">
-                <div class="card-head">
-                    <span class="card-icon amber">@Icon("folder")</span>
-                    <h2>Classification</h2>
-                </div>
-
-                <div class="field">
-                    <span class="field-label">Category</span>
-                    <p class="field-value">@Model.CategoryName</p>
-                </div>
-
-                <div class="field">
-                    <span class="field-label">Department</span>
-                    <p class="field-value">@Model.DepartmentName</p>
-                </div>
-            </section>
 
             <section class="td-card">
                 <div class="card-head">
@@ -519,24 +604,6 @@
                     </div>
                 }
             </section>
-
-            <section class="td-card">
-                <div class="card-head">
-                    <span class="card-icon violet">@Icon("clock")</span>
-                    <h2>Timeline</h2>
-                </div>
-
-                <div class="field">
-                    <span class="field-label">Created At</span>
-                    <p class="field-value">@FormatDate(Model.CreatedAt)</p>
-                </div>
-
-                <div class="field">
-                    <span class="field-label">Last Updated</span>
-                    <p class="field-value">@FormatDate(Model.UpdatedAt)</p>
-                </div>
-            </section>
-
 
             <section class="td-card">
                 <div class="card-head">
@@ -641,3 +708,152 @@
 
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var tabs = document.querySelectorAll('.td-tab');
+            var panels = document.querySelectorAll('.tab-panel');
+            if (!tabs.length) return;
+
+            function activate(name) {
+                var found = false;
+                tabs.forEach(function (t) {
+                    var on = t.getAttribute('data-tab') === name;
+                    found = found || on;
+                    t.classList.toggle('active', on);
+                    t.setAttribute('aria-selected', on ? 'true' : 'false');
+                });
+                if (!found) return;
+                panels.forEach(function (p) {
+                    p.classList.toggle('active', p.id === 'panel-' + name);
+                });
+            }
+
+            tabs.forEach(function (t) {
+                t.addEventListener('click', function () {
+                    var name = t.getAttribute('data-tab');
+                    activate(name);
+                    try { history.replaceState(null, '', '#' + name); } catch (e) { }
+                });
+            });
+
+            // Open the tab from the URL hash, or the tab remembered before a form post
+            var wanted = (location.hash || '').replace('#', '');
+            try {
+                var saved = sessionStorage.getItem('td-tab');
+                if (!wanted && saved) wanted = saved;
+                sessionStorage.removeItem('td-tab');
+            } catch (e) { }
+            if (wanted) activate(wanted);
+
+            // Remember which tab a form was submitted from
+            document.querySelectorAll('.tab-panel form').forEach(function (f) {
+                f.addEventListener('submit', function () {
+                    var panel = f.closest('.tab-panel');
+                    if (!panel) return;
+                    try { sessionStorage.setItem('td-tab', panel.id.replace('panel-', '')); } catch (e) { }
+                });
+            });
+        })();
+
+        (function () {
+            var form = document.getElementById('uploadForm');
+            if (!form) return;
+
+            var input = document.getElementById('ticketAttachment');
+            var zone = document.getElementById('dropzone');
+            var box = document.getElementById('selectedFile');
+            var nameEl = document.getElementById('selectedName');
+            var sizeEl = document.getElementById('selectedSize');
+            var extEl = document.getElementById('selectedExt');
+            var errorEl = document.getElementById('uploadError');
+            var button = document.getElementById('uploadButton');
+            var remove = document.getElementById('removeFile');
+
+            var maxBytes = parseInt(form.getAttribute('data-max-bytes'), 10) || 10485760;
+            var allowed = ['pdf', 'png', 'jpg', 'jpeg', 'txt', 'docx', 'xlsx'];
+
+            function formatSize(bytes) {
+                return bytes >= 1048576
+                    ? (bytes / 1048576).toFixed(1) + ' MB'
+                    : (bytes / 1024).toFixed(1) + ' KB';
+            }
+
+            function showError(message) {
+                errorEl.textContent = message;
+                errorEl.hidden = !message;
+            }
+
+            function reset() {
+                input.value = '';
+                box.hidden = true;
+                button.disabled = true;
+            }
+
+            function handle(file) {
+                showError('');
+                if (!file) { reset(); return; }
+
+                var ext = (file.name.split('.').pop() || '').toLowerCase();
+
+                if (allowed.indexOf(ext) === -1) {
+                    reset();
+                    showError('This file type is not allowed. Use PDF, PNG, JPG, JPEG, TXT, DOCX or XLSX.');
+                    return;
+                }
+
+                if (file.size > maxBytes) {
+                    reset();
+                    showError('The file is too large. Maximum size is 10 MB.');
+                    return;
+                }
+
+                nameEl.textContent = file.name;
+                sizeEl.textContent = formatSize(file.size);
+                extEl.textContent = ext.toUpperCase();
+                box.hidden = false;
+                button.disabled = false;
+            }
+
+            input.addEventListener('change', function () {
+                handle(input.files && input.files[0]);
+            });
+
+            ['dragenter', 'dragover'].forEach(function (evt) {
+                zone.addEventListener(evt, function (e) {
+                    e.preventDefault();
+                    zone.classList.add('dragover');
+                });
+            });
+
+            ['dragleave', 'drop'].forEach(function (evt) {
+                zone.addEventListener(evt, function (e) {
+                    e.preventDefault();
+                    zone.classList.remove('dragover');
+                });
+            });
+
+            zone.addEventListener('drop', function (e) {
+                var files = e.dataTransfer && e.dataTransfer.files;
+                if (!files || !files.length) return;
+                try {
+                    var dt = new DataTransfer();
+                    dt.items.add(files[0]);
+                    input.files = dt.files;
+                } catch (err) { }
+                handle(files[0]);
+            });
+
+            remove.addEventListener('click', function () {
+                reset();
+                showError('');
+            });
+
+            form.addEventListener('submit', function () {
+                button.disabled = true;
+                button.querySelector('.btn-text').textContent = 'Uploading...';
+            });
+        })();
+    </script>
+}

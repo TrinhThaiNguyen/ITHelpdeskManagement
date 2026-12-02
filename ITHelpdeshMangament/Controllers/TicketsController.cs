@@ -686,6 +686,140 @@ public class TicketsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [RequestSizeLimit(11 * 1024 * 1024)]
+    public async Task<IActionResult> MyTicketAttachmentUpload(
+    Guid id,
+    IFormFile? file,
+    CancellationToken cancellationToken = default)
+    {
+        if (!IsCreateAuthorized())
+        {
+            return RedirectToAction("Login", "Account");
+        }
+
+        var roles = HttpContext.Session.GetString("Roles") ?? string.Empty;
+
+        var isRequester = roles
+            .Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Any(role =>
+                role.Equals("Requester", StringComparison.OrdinalIgnoreCase));
+
+        if (!isRequester)
+        {
+            return Forbid();
+        }
+
+        if (id == Guid.Empty)
+        {
+            return NotFound();
+        }
+
+        if (file == null || file.Length == 0)
+        {
+            TempData["ErrorMessage"] = "Please select a file.";
+            return RedirectToAction(nameof(MyTicketDetails), new { id });
+        }
+
+        try
+        {
+            await _ticketApiService.UploadTicketAttachmentAsync(
+                id,
+                file,
+                cancellationToken);
+
+            TempData["SuccessMessage"] = "Attachment uploaded successfully.";
+        }
+        catch (UnauthorizedAccessException)
+        {
+            HttpContext.Session.Clear();
+            return RedirectToAction("Login", "Account");
+        }
+        catch (ArgumentException ex)
+        {
+            TempData["ErrorMessage"] = ex.Message;
+        }
+        catch (HttpRequestException ex) when (
+            ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            return NotFound();
+        }
+        catch (HttpRequestException)
+        {
+            TempData["ErrorMessage"] =
+                "Unable to upload the attachment. Please try again later.";
+        }
+        catch (TaskCanceledException)
+        {
+            TempData["ErrorMessage"] =
+                "The attachment upload request timed out.";
+        }
+
+        return RedirectToAction(nameof(MyTicketDetails), new { id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [RequestSizeLimit(11 * 1024 * 1024)]
+    public async Task<IActionResult> TicketAttachmentUpload(
+    Guid id,
+    IFormFile? file,
+    CancellationToken cancellationToken = default)
+    {
+        if (!IsAuthorized())
+        {
+            return RedirectToAction("Login", "Account");
+        }
+
+        if (id == Guid.Empty)
+        {
+            return NotFound();
+        }
+
+        if (file == null || file.Length == 0)
+        {
+            TempData["ErrorMessage"] = "Please select a file.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        try
+        {
+            await _ticketApiService.UploadTicketAttachmentAsync(
+                id,
+                file,
+                cancellationToken);
+
+            TempData["SuccessMessage"] = "Attachment uploaded successfully.";
+        }
+        catch (UnauthorizedAccessException)
+        {
+            HttpContext.Session.Clear();
+            return RedirectToAction("Login", "Account");
+        }
+        catch (ArgumentException ex)
+        {
+            TempData["ErrorMessage"] = ex.Message;
+        }
+        catch (HttpRequestException ex) when (
+            ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            return NotFound();
+        }
+        catch (HttpRequestException)
+        {
+            TempData["ErrorMessage"] =
+                "Unable to upload the attachment. Please try again later.";
+        }
+        catch (TaskCanceledException)
+        {
+            TempData["ErrorMessage"] =
+                "The attachment upload request timed out.";
+        }
+
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> MyTicketDetailsComment(
         Guid id,
         string content,
