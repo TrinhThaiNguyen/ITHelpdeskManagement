@@ -1,5 +1,6 @@
 ﻿
 using ITHelpdeshMangament.Models.Tickets;
+using ITHelpdeshMangament.Services.KnowledgeBase;
 using ITHelpdeshMangament.Services.Tickets;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -12,13 +13,16 @@ public class TicketsController : Controller
 {
     private readonly TicketApiService _ticketApiService;
     private readonly TicketReopenRequestApiService _ticketReopenRequestApiService;
+    private readonly KnowledgeArticleApiService _knowledgeArticleApiService;
 
     public TicketsController(
         TicketApiService ticketApiService,
-        TicketReopenRequestApiService ticketReopenRequestApiService)
+        TicketReopenRequestApiService ticketReopenRequestApiService,
+        KnowledgeArticleApiService knowledgeArticleApiService)
     {
         _ticketApiService = ticketApiService;
         _ticketReopenRequestApiService = ticketReopenRequestApiService;
+        _knowledgeArticleApiService = knowledgeArticleApiService;
     }
 
     private bool IsAuthorized()
@@ -72,6 +76,46 @@ public class TicketsController : Controller
                 role.Equals("Admin", StringComparison.OrdinalIgnoreCase) ||
                 role.Equals("ITStaff", StringComparison.OrdinalIgnoreCase) ||
                 role.Equals("Requester", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> RelatedKnowledgeArticles(
+    [FromQuery] string keyword,
+    CancellationToken cancellationToken = default)
+    {
+        if (!IsCreateAuthorized())
+            return Unauthorized();
+
+        if (string.IsNullOrWhiteSpace(keyword))
+            return Json(Array.Empty<object>());
+
+        try
+        {
+            var articles = await _knowledgeArticleApiService.GetRelatedAsync(
+                keyword,
+                5,
+                cancellationToken);
+
+            var result = articles.Select(article => new
+            {
+                article.Id,
+                article.Title,
+                article.Summary,
+                article.CategoryName
+            });
+
+            return Json(result);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Unauthorized();
+        }
+        catch (HttpRequestException)
+        {
+            return StatusCode(
+                StatusCodes.Status503ServiceUnavailable,
+                new { message = "Knowledge Base is temporarily unavailable." });
+        }
     }
 
     [HttpGet]

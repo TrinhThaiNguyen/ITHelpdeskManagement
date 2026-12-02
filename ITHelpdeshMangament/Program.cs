@@ -1,5 +1,6 @@
 using ITHelpdeshMangament.Services;
 using ITHelpdeshMangament.Services.Dashboard;
+using ITHelpdeshMangament.Services.KnowledgeBase;
 using ITHelpdeshMangament.Services.Notifications;
 using ITHelpdeshMangament.Services.Tickets;
 
@@ -45,6 +46,12 @@ builder.Services.AddHttpClient<TicketReopenRequestApiService>(client =>
 });
 
 builder.Services.AddHttpClient<NotificationApiService>(client =>
+{
+    client.BaseAddress = apiUri;
+    client.Timeout = TimeSpan.FromSeconds(30);
+});
+
+builder.Services.AddHttpClient<KnowledgeArticleApiService>(client =>
 {
     client.BaseAddress = apiUri;
     client.Timeout = TimeSpan.FromSeconds(30);

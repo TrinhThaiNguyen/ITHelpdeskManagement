@@ -13,6 +13,8 @@
             "flag" => "<path d=\"M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z\"/><line x1=\"4\" y1=\"22\" x2=\"4\" y2=\"15\"/>",
             "user" => "<path d=\"M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2\"/><circle cx=\"12\" cy=\"7\" r=\"4\"/>",
             "save" => "<path d=\"M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z\"/><polyline points=\"17 21 17 13 7 13 7 21\"/><polyline points=\"7 3 7 8 15 8\"/>",
+            "book" => "<path d=\"M4 19.5A2.5 2.5 0 0 1 6.5 17H20\"/><path d=\"M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z\"/>",
+            "arrow" => "<line x1=\"5\" y1=\"12\" x2=\"19\" y2=\"12\"/><polyline points=\"12 5 19 12 12 19\"/>",
             "alert" => "<circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"12\" y1=\"8\" x2=\"12\" y2=\"12\"/><line x1=\"12\" y1=\"16\" x2=\"12.01\" y2=\"16\"/>",
             _ => string.Empty
         };
@@ -74,7 +76,11 @@
         </div>
     </div>
 
-    <form asp-action="Create" asp-controller="Tickets" method="post" id="createTicketForm" novalidate>
+    <form asp-action="Create" asp-controller="Tickets" method="post"
+          id="createTicketForm"
+          data-suggest-url="@Url.Action("RelatedKnowledgeArticles", "Tickets")"
+          data-article-url="@Url.Action("Details", "KnowledgeBase")"
+          novalidate>
         <div class="ed-card">
 
             <!-- Ticket information -->
@@ -106,6 +112,18 @@
                               placeholder="Describe the issue in detail"></textarea>
                     <span class="field-hint">Maximum details help IT staff resolve the issue without follow-up questions.</span>
                     <span asp-validation-for="Description" class="field-validation-error"></span>
+                </div>
+
+                <div id="knowledgeSuggestions" class="kb-suggest" hidden>
+                    <div class="kb-suggest-head">
+                        <span class="kb-suggest-icon">@Icon("book", 18)</span>
+                        <div>
+                            <strong>Suggested articles</strong>
+                            <small>These Knowledge Base articles may solve your issue without a ticket.</small>
+                        </div>
+                    </div>
+
+                    <div id="knowledgeSuggestionsList" class="kb-suggest-list"></div>
                 </div>
             </div>
 
@@ -213,20 +231,5 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
-
-    <script>
-        (function () {
-            var form = document.getElementById('createTicketForm');
-            var button = document.getElementById('createButton');
-
-            if (!form || !button) return;
-
-            form.addEventListener('submit', function () {
-                if (window.jQuery && jQuery(form).valid && !jQuery(form).valid()) return;
-
-                button.disabled = true;
-                button.querySelector('.btn-text').textContent = 'Creating...';
-            });
-        })();
-    </script>
+    <script src="~/js/ticket-create.js" asp-append-version="true"></script>
 }
