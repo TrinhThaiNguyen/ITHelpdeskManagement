@@ -1,0 +1,295 @@
+﻿@model ITHelpdeshMangament.Models.KnowledgeBase.KnowledgeArticleListViewModel
+
+@{
+    ViewData["Title"] = "My Articles";
+
+    var roles = (Context.Session.GetString("Roles") ?? string.Empty)
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    var isStaffOrAdmin = roles.Any(role =>
+        role.Equals("Admin", StringComparison.OrdinalIgnoreCase) ||
+        role.Equals("ITStaff", StringComparison.OrdinalIgnoreCase));
+
+    var currentStatus = Convert.ToInt32(Model.Status);
+    var currentCategory = Convert.ToString(Model.CategoryId);
+
+    string StatusName(int status) => status switch
+    {
+        1 => "Draft",
+        2 => "Published",
+        3 => "Archived",
+        _ => "Unknown"
+    };
+
+    string StatusClass(int status) => status switch
+    {
+        1 => "draft",
+        2 => "published",
+        3 => "archived",
+        _ => "draft"
+    };
+
+    string Initial(string? name) =>
+        string.IsNullOrWhiteSpace(name) ? "?" : name.Trim()[0].ToString().ToUpperInvariant();
+
+    // Page numbers to show: first, last and a window around the current page
+    var pages = new List<int>();
+    for (var p = 1; p <= Model.TotalPages; p++)
+    {
+        if (p == 1 || p == Model.TotalPages || Math.Abs(p - Model.PageNumber) <= 2)
+        {
+            pages.Add(p);
+        }
+    }
+
+    Microsoft.AspNetCore.Html.IHtmlContent Icon(string name, int size = 18)
+    {
+        var path = name switch
+        {
+            "search" => "<circle cx=\"11\" cy=\"11\" r=\"8\"/><line x1=\"21\" y1=\"21\" x2=\"16.65\" y2=\"16.65\"/>",
+            "plus" => "<line x1=\"12\" y1=\"5\" x2=\"12\" y2=\"19\"/><line x1=\"5\" y1=\"12\" x2=\"19\" y2=\"12\"/>",
+            "eye" => "<path d=\"M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>",
+            "up" => "<path d=\"M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3\"/>",
+            "down" => "<path d=\"M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17\"/>",
+            "arrow" => "<line x1=\"5\" y1=\"12\" x2=\"19\" y2=\"12\"/><polyline points=\"12 5 19 12 12 19\"/>",
+            "book" => "<path d=\"M4 19.5A2.5 2.5 0 0 1 6.5 17H20\"/><path d=\"M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z\"/>",
+            "check" => "<polyline points=\"20 6 9 17 4 12\"/>",
+            "alert" => "<circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"12\" y1=\"8\" x2=\"12\" y2=\"12\"/><line x1=\"12\" y1=\"16\" x2=\"12.01\" y2=\"16\"/>",
+            _ => string.Empty
+        };
+
+        return Html.Raw($"<svg width=\"{size}\" height=\"{size}\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">{path}</svg>");
+    }
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/knowledge-base.css" asp-append-version="true" />
+}
+
+<div class="kb-page container-fluid">
+
+    <!-- Hero + search -->
+    <section class="kb-hero">
+        <div class="kb-hero-top">
+            <div>
+                <h1>My Articles</h1>
+                <p>Manage articles you have created.</p>
+            </div>
+
+            @if (isStaffOrAdmin)
+            {
+                <a asp-controller="KnowledgeBase" asp-action="Create" class="kb-btn-create">
+                    @Icon("plus", 16)
+                    Create Article
+                </a>
+            }
+        </div>
+
+        <form asp-controller="KnowledgeBase" asp-action="MyArticles" method="get" class="kb-search" role="search">
+            @if (!string.IsNullOrEmpty(currentCategory))
+            {
+                <input type="hidden" name="categoryId" value="@currentCategory" />
+            }
+
+            @if (isStaffOrAdmin && currentStatus > 0)
+            {
+                <input type="hidden" name="status" value="@currentStatus" />
+            }
+
+            <input type="hidden" name="pageNumber" value="1" />
+            <input type="hidden" name="pageSize" value="@Model.PageSize" />
+
+            @Icon("search", 20)
+            <input type="text"
+                   id="searchTerm"
+                   name="searchTerm"
+                   value="@Model.SearchTerm"
+                   placeholder="Search by title, summary or content..."
+                   aria-label="Search articles" />
+            <button type="submit">Search</button>
+        </form>
+    </section>
+
+    @if (TempData["SuccessMessage"] is string successMessage)
+    {
+        <div class="notice notice-success alert alert-dismissible fade show" role="alert">
+            @Icon("check", 20)
+            <div class="notice-body">@successMessage</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    @if (TempData["ErrorMessage"] is string errorMessage)
+    {
+        <div class="notice notice-error alert alert-dismissible fade show" role="alert">
+            @Icon("alert", 20)
+            <div class="notice-body">@errorMessage</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    <!-- Filters -->
+    <div class="kb-filters">
+        <div class="kb-pill-row">
+            <span class="kb-pill-label">Category</span>
+
+            <div class="kb-pills">
+                <a asp-action="Index"
+                   asp-route-searchTerm="@Model.SearchTerm"
+                   asp-route-status="@(currentStatus > 0 ? currentStatus.ToString() : null)"
+                   asp-route-pageSize="@Model.PageSize"
+                   class="kb-pill @(string.IsNullOrEmpty(currentCategory) ? "active" : "")">
+                    All
+                </a>
+
+                @foreach (var category in Model.Categories)
+                {
+                    <a asp-action="Index"
+                       asp-route-searchTerm="@Model.SearchTerm"
+                       asp-route-categoryId="@category.Id"
+                       asp-route-status="@(currentStatus > 0 ? currentStatus.ToString() : null)"
+                       asp-route-pageSize="@Model.PageSize"
+                       class="kb-pill @(currentCategory == Convert.ToString(category.Id) ? "active" : "")">
+                        @category.Name
+                    </a>
+                }
+            </div>
+        </div>
+
+        @if (isStaffOrAdmin)
+        {
+            <div class="kb-pill-row">
+                <span class="kb-pill-label">Status</span>
+
+                <div class="kb-pills">
+                    <a asp-action="Index"
+                       asp-route-searchTerm="@Model.SearchTerm"
+                       asp-route-categoryId="@currentCategory"
+                       asp-route-pageSize="@Model.PageSize"
+                       class="kb-pill @(currentStatus == 0 ? "active" : "")">
+                        All
+                    </a>
+
+                    @for (var s = 1; s <= 3; s++)
+                    {
+                        <a asp-action="Index"
+                           asp-route-searchTerm="@Model.SearchTerm"
+                           asp-route-categoryId="@currentCategory"
+                           asp-route-status="@s"
+                           asp-route-pageSize="@Model.PageSize"
+                           class="kb-pill @(currentStatus == s ? "active" : "")">
+                            @StatusName(s)
+                        </a>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- Results -->
+    <div class="kb-results">
+        <h2>Articles</h2>
+        <span>@Model.TotalCount article(s) found</span>
+    </div>
+
+    @if (Model.Items.Count == 0)
+    {
+        <div class="kb-empty">
+            <div class="kb-empty-icon">@Icon("book", 28)</div>
+            <h5>No articles found</h5>
+            <p>Try changing your search keyword or category.</p>
+            <a asp-action="Index" class="kb-btn-reset">Clear filters</a>
+        </div>
+    }
+    else
+    {
+        <div class="kb-grid">
+            @foreach (var article in Model.Items)
+            {
+                <article class="kb-card">
+                    <div class="kb-card-top">
+                        <span class="kb-chip">@article.CategoryName</span>
+
+                        @if (isStaffOrAdmin)
+                        {
+                            <span class="kb-status @StatusClass(article.Status)">@StatusName(article.Status)</span>
+                        }
+                    </div>
+
+                    <h3>
+                        <a asp-controller="KnowledgeBase"
+                           asp-action="Details"
+                           asp-route-id="@article.Id">@article.Title</a>
+                    </h3>
+
+                    <p class="kb-summary">@article.Summary</p>
+
+                    <div class="kb-card-bottom">
+                        <div class="kb-stats">
+                            <span>@Icon("eye", 15) @article.ViewCount views</span>
+                            <span class="up">@Icon("up", 15) @article.HelpfulCount helpful</span>
+                            <span class="down">@Icon("down", 15) @article.NotHelpfulCount</span>
+                        </div>
+
+                        <div class="kb-card-foot">
+                            <div class="kb-author">
+                                <span class="avatar">@Initial(article.AuthorName)</span>
+                                <span class="name">@article.AuthorName</span>
+                            </div>
+
+                            <span class="kb-read">
+                                Read article
+                                @Icon("arrow", 15)
+                            </span>
+                        </div>
+                    </div>
+                </article>
+            }
+        </div>
+
+        @if (Model.TotalPages > 1)
+        {
+            <nav class="kb-pager" aria-label="Knowledge article pagination">
+                <a asp-action="Index"
+                   asp-route-searchTerm="@Model.SearchTerm"
+                   asp-route-categoryId="@currentCategory"
+                   asp-route-status="@(currentStatus > 0 ? currentStatus.ToString() : null)"
+                   asp-route-pageNumber="@(Model.PageNumber - 1)"
+                   asp-route-pageSize="@Model.PageSize"
+                   class="kb-page-btn @(Model.HasPreviousPage ? "" : "disabled")"
+                   aria-disabled="@(!Model.HasPreviousPage)">
+                    Previous
+                </a>
+
+                @for (var i = 0; i < pages.Count; i++)
+                {
+                    if (i > 0 && pages[i] - pages[i - 1] > 1)
+                    {
+                        <span class="kb-ellipsis">&hellip;</span>
+                    }
+
+                    <a asp-action="Index"
+                       asp-route-searchTerm="@Model.SearchTerm"
+                       asp-route-categoryId="@currentCategory"
+                       asp-route-status="@(currentStatus > 0 ? currentStatus.ToString() : null)"
+                       asp-route-pageNumber="@pages[i]"
+                       asp-route-pageSize="@Model.PageSize"
+                       class="kb-page-btn @(pages[i] == Model.PageNumber ? "active" : "")">
+                        @pages[i]
+                    </a>
+                }
+
+                <a asp-action="Index"
+                   asp-route-searchTerm="@Model.SearchTerm"
+                   asp-route-categoryId="@currentCategory"
+                   asp-route-status="@(currentStatus > 0 ? currentStatus.ToString() : null)"
+                   asp-route-pageNumber="@(Model.PageNumber + 1)"
+                   asp-route-pageSize="@Model.PageSize"
+                   class="kb-page-btn @(Model.HasNextPage ? "" : "disabled")"
+                   aria-disabled="@(!Model.HasNextPage)">
+                    Next
+                </a>
+            </nav>
+        }
+    }
+</div>

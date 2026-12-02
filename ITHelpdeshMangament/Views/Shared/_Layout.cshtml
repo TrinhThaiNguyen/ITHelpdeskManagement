@@ -140,6 +140,32 @@
                 @Icon("plus") Create Ticket
             </a>
 
+            <div class="nav-section">Knowledge Base</div>
+
+            <a class="@Active(IsController("KnowledgeBase") && IsAction("Index"), "side-link")"
+               asp-controller="KnowledgeBase"
+               asp-action="Index">
+                @Icon("list") Knowledge Base
+            </a>
+
+                        @if (isAdminOrITStaff)
+            {
+                <a class="@Active(IsController("KnowledgeBase") && IsAction("Analytics"), "side-link")"
+                   asp-controller="KnowledgeBase"
+                   asp-action="Analytics">
+                    @Icon("chart") Analytics
+                </a>
+            }
+
+            @if (roles.Any(role =>
+                role.Trim().Equals("ITStaff", StringComparison.OrdinalIgnoreCase)))
+            {
+                <a class="@Active(IsController("KnowledgeBase") && IsAction("MyArticles"), "side-link")"
+                   asp-controller="KnowledgeBase"
+                   asp-action="MyArticles">
+                    @Icon("list") My Articles
+                </a>
+            }
             <div class="nav-section">General</div>
             <a class="@Active(IsController("Notifications"), "side-link")" asp-controller="Notifications" asp-action="Index">
                 @Icon("bell") Notifications
@@ -217,6 +243,13 @@ else
                         @if (isRequester)
                         {
                             <li class="nav-item">
+                                <a class="@Active(IsController("KnowledgeBase"), "nav-link")" asp-controller="KnowledgeBase" asp-action="Index"> Knowledge Base </a>
+                            </li>
+                        }
+
+                        @if (isRequester)
+                        {
+                            <li class="nav-item">
                                 <a class="@Active(IsController("Tickets") && !onCreateTicket, "nav-link")" asp-controller="Tickets" asp-action="MyTickets">My Tickets</a>
                             </li>
 
@@ -225,10 +258,35 @@ else
                             </li>
                         }
 
+                        @if (isAdminOrITStaff)
+                        {
+                            <li class="nav-item">
+                                <a class="@Active(IsController("KnowledgeBase") && IsAction("Index"), "nav-link")"
+                                   asp-controller="KnowledgeBase"
+                                   asp-action="Index">Knowledge Base</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="@Active(IsController("KnowledgeBase") && IsAction("Analytics"), "nav-link")"
+                                   asp-controller="KnowledgeBase"
+                                   asp-action="Analytics">Knowledge Base Analytics</a>
+                            </li>
+
+                            @if (roles.Any(role =>
+                                role.Trim().Equals("ITStaff", StringComparison.OrdinalIgnoreCase)))
+                            {
+                                <li class="nav-item">
+                                    <a class="@Active(IsController("KnowledgeBase") && IsAction("MyArticles"), "nav-link")"
+                                       asp-controller="KnowledgeBase"
+                                       asp-action="MyArticles">My Articles</a>
+                                </li>
+                            }
+                        }
+
                         @if (isSignedIn)
                         {
                             <li class="nav-item">
-                                <a class="@Active(IsController("Notifications"), "nav-link")" asp-controller="Notifications" asp-action="Index">Notifications</a>
+                                <a class="@Active(IsController("Notifications"), "nav-link")" asp-controller="Notifications"
+                                   asp-action="Index">Notifications</a>
                             </li>
                         }
 
