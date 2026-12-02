@@ -1,0 +1,302 @@
+@model ITHelpdeshMangament.Models.KnowledgeBase.KnowledgeBaseAnalyticsViewModel
+@using System.Text.Json
+
+@{
+    ViewData["Title"] = "Knowledge Base Analytics";
+
+    var chartData = new
+    {
+        statusLabels = Model.ArticlesByStatus.Select(x => x.StatusName),
+        statusValues = Model.ArticlesByStatus.Select(x => x.Count),
+        categoryLabels = Model.ArticlesByCategory.Select(x => x.CategoryName),
+        categoryValues = Model.ArticlesByCategory.Select(x => x.ArticleCount),
+        categoryViews = Model.ArticlesByCategory.Select(x => x.TotalViews)
+    };
+
+    var rate = Math.Clamp((double)Model.HelpfulnessRate, 0, 100);
+
+    var maxViews = Model.MostViewedArticles.Select(a => (double)a.ViewCount).DefaultIfEmpty(0).Max();
+    var maxHelpful = Model.MostHelpfulArticles.Select(a => (double)a.HelpfulCount).DefaultIfEmpty(0).Max();
+    var maxLeast = Model.LeastViewedArticles.Select(a => (double)a.ViewCount).DefaultIfEmpty(0).Max();
+
+    int Pct(double value, double max) => max <= 0 ? 0 : (int)Math.Round(value * 100.0 / max);
+
+    Microsoft.AspNetCore.Html.IHtmlContent Icon(string name, int size = 22)
+    {
+        var path = name switch
+        {
+            "back" => "<line x1=\"19\" y1=\"12\" x2=\"5\" y2=\"12\"/><polyline points=\"12 19 5 12 12 5\"/>",
+            "book" => "<path d=\"M4 19.5A2.5 2.5 0 0 1 6.5 17H20\"/><path d=\"M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z\"/>",
+            "eye" => "<path d=\"M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>",
+            "up" => "<path d=\"M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3\"/>",
+            "trend" => "<polyline points=\"23 6 13.5 15.5 8.5 10.5 1 18\"/><polyline points=\"17 6 23 6 23 12\"/>",
+            "alert" => "<circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"12\" y1=\"8\" x2=\"12\" y2=\"12\"/><line x1=\"12\" y1=\"16\" x2=\"12.01\" y2=\"16\"/>",
+            _ => string.Empty
+        };
+
+        return Html.Raw($"<svg width=\"{size}\" height=\"{size}\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">{path}</svg>");
+    }
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/knowledge-analytics.css" asp-append-version="true" />
+}
+
+<div class="an-page">
+
+    <!-- Hero -->
+    <header class="an-hero">
+        <div>
+            <a asp-controller="KnowledgeBase" asp-action="Index" class="an-back">
+                @Icon("back", 14)
+                Back to Knowledge Base
+            </a>
+
+            <h1>Knowledge Base Analytics</h1>
+            <p>Overview of articles, readership and user feedback.</p>
+        </div>
+    </header>
+
+    @if (TempData["ErrorMessage"] is string errorMessage)
+    {
+        <div class="notice" role="alert">
+            @Icon("alert", 20)
+            <div>@errorMessage</div>
+        </div>
+    }
+
+    <!-- KPI cards -->
+    <section class="an-kpis">
+        <div class="an-kpi">
+            <span class="an-kpi-icon">@Icon("book")</span>
+            <div>
+                <div class="an-kpi-label">Total Articles</div>
+                <div class="an-kpi-value">@Model.TotalArticles.ToString("N0")</div>
+                <div class="an-kpi-sub">@Model.PublishedCount published</div>
+            </div>
+        </div>
+
+        <div class="an-kpi">
+            <span class="an-kpi-icon violet">@Icon("eye")</span>
+            <div>
+                <div class="an-kpi-label">Total Views</div>
+                <div class="an-kpi-value">@Model.TotalViews.ToString("N0")</div>
+                <div class="an-kpi-sub">Across all articles</div>
+            </div>
+        </div>
+
+        <div class="an-kpi">
+            <span class="an-kpi-icon green">@Icon("up")</span>
+            <div>
+                <div class="an-kpi-label">Helpful Feedback</div>
+                <div class="an-kpi-value">@Model.TotalHelpful.ToString("N0")</div>
+                <div class="an-kpi-sub">@Model.TotalNotHelpful.ToString("N0") not helpful</div>
+            </div>
+        </div>
+
+        <div class="an-kpi">
+            <span class="an-kpi-icon amber">@Icon("trend")</span>
+            <div style="flex:1">
+                <div class="an-kpi-label">Helpfulness Rate</div>
+                <div class="an-kpi-value">@Model.HelpfulnessRate.ToString("N1")%</div>
+                <div class="an-kpi-sub">Based on submitted feedback</div>
+                <div class="an-rate-bar"><span style="width:@((int)Math.Round(rate))%"></span></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Charts -->
+    <div class="an-grid charts">
+        <section class="an-panel">
+            <div class="an-panel-head">
+                <h2>Articles by Status</h2>
+            </div>
+            <div class="an-panel-body">
+                @if (Model.ArticlesByStatus.Any())
+                {
+                    <div class="an-chart"><canvas id="articleStatusChart"></canvas></div>
+                }
+                else
+                {
+                    <div class="an-nodata">No data available</div>
+                }
+            </div>
+        </section>
+
+        <section class="an-panel">
+            <div class="an-panel-head">
+                <h2>Articles by Category</h2>
+                <span>Article count vs. total views</span>
+            </div>
+            <div class="an-panel-body">
+                @if (Model.ArticlesByCategory.Any())
+                {
+                    <div class="an-chart"><canvas id="articleCategoryChart"></canvas></div>
+                }
+                else
+                {
+                    <div class="an-nodata">No data available</div>
+                }
+            </div>
+        </section>
+    </div>
+
+    <!-- Rankings -->
+    <div class="an-grid ranks">
+        <section class="an-panel">
+            <div class="an-panel-head">
+                <h2>Top 5 Most Viewed Articles</h2>
+                <span>By total views</span>
+            </div>
+
+            <div class="an-table-wrap">
+                <table class="an-table">
+                    <thead>
+                        <tr>
+                            <th>Article</th>
+                            <th>Category</th>
+                            <th class="num">Views</th>
+
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.MostViewedArticles.Count == 0)
+                        {
+                            <tr class="an-empty-row"><td colspan="3">No data available</td></tr>
+                        }
+                        else
+                        {
+                            var position = 0;
+                            @foreach (var article in Model.MostViewedArticles)
+                            {
+                                position++;
+                                <tr>
+                                    <td>
+                                        <div class="an-rank r@(position)">
+                                            <b>@position</b>
+                                            <span>@article.Title</span>
+                                        </div>
+                                    </td>
+                                    <td><span class="an-cat">@article.CategoryName</span></td>
+                                    <td class="num">
+                                        <div class="an-value">@article.ViewCount.ToString("N0")</div>
+                                        <div class="an-mini"><span style="width:@Pct(article.ViewCount, maxViews)%"></span></div>
+                                    </td>
+
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="an-panel">
+            <div class="an-panel-head">
+                <h2>Top 5 Most Helpful Articles</h2>
+                <span>By helpful votes</span>
+            </div>
+
+            <div class="an-table-wrap">
+                <table class="an-table">
+                    <thead>
+                        <tr>
+                            <th>Article</th>
+                            <th>Category</th>
+                            <th class="num">Helpful</th>
+
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.MostHelpfulArticles.Count == 0)
+                        {
+                            <tr class="an-empty-row"><td colspan="3">No data available</td></tr>
+                        }
+                        else
+                        {
+                            var position = 0;
+                            @foreach (var article in Model.MostHelpfulArticles)
+                            {
+                                position++;
+                                <tr>
+                                    <td>
+                                        <div class="an-rank r@(position)">
+                                            <b>@position</b>
+                                            <span>@article.Title</span>
+                                        </div>
+                                    </td>
+                                    <td><span class="an-cat">@article.CategoryName</span></td>
+                                    <td class="num">
+                                        <div class="an-value">@article.HelpfulCount.ToString("N0")</div>
+                                        <div class="an-mini green"><span style="width:@Pct(article.HelpfulCount, maxHelpful)%"></span></div>
+                                    </td>
+
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <div class="an-grid">
+        <section class="an-panel">
+            <div class="an-panel-head">
+                <h2>Top 5 Least Viewed Published Articles</h2>
+                <span>Candidates for review or promotion</span>
+            </div>
+
+            <div class="an-table-wrap">
+                <table class="an-table">
+                    <thead>
+                        <tr>
+                            <th>Article</th>
+                            <th>Category</th>
+                            <th class="num">Views</th>
+                            <th class="num">Helpful</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.LeastViewedArticles.Count == 0)
+                        {
+                            <tr class="an-empty-row"><td colspan="4">No data available</td></tr>
+                        }
+                        else
+                        {
+                            var position = 0;
+                            @foreach (var article in Model.LeastViewedArticles)
+                            {
+                                position++;
+                                <tr>
+                                    <td>
+                                        <div class="an-rank r@(position)">
+                                            <b>@position</b>
+                                            <span>@article.Title</span>
+                                        </div>
+                                    </td>
+                                    <td><span class="an-cat">@article.CategoryName</span></td>
+                                    <td class="num">
+                                        <div class="an-value">@article.ViewCount.ToString("N0")</div>
+                                        <div class="an-mini"><span style="width:@Pct(article.ViewCount, maxLeast)%"></span></div>
+                                    </td>
+                                    <td class="num an-value">@article.HelpfulCount.ToString("N0")</td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+    <script id="knowledgeAnalyticsData" type="application/json">
+        @Html.Raw(JsonSerializer.Serialize(chartData))
+    </script>
+
+    <script src="~/js/knowledge-analytics.js" asp-append-version="true"></script>
+}
