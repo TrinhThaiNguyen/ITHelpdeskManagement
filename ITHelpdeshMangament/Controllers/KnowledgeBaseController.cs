@@ -59,6 +59,27 @@ public class KnowledgeBaseController : Controller
             role.Equals("ITStaff", StringComparison.OrdinalIgnoreCase));
     }
 
+    private bool IsAdmin()
+    {
+        return GetRoles().Any(role =>
+            role.Equals("Admin", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private bool IsITStaff()
+    {
+        return GetRoles().Any(role =>
+            role.Equals("ITStaff", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private Guid? GetCurrentEmployeeId()
+    {
+        var employeeId = HttpContext.Session.GetString("EmployeeId");
+
+        return Guid.TryParse(employeeId, out var id)
+            ? id
+            : null;
+    }
+
     [HttpGet]
     public async Task<IActionResult> Index(
         string? searchTerm,
@@ -75,7 +96,7 @@ public class KnowledgeBaseController : Controller
 
         if (!IsRequester() && !IsStaffOrAdmin())
         {
-            return Forbid();
+            return StatusCode(StatusCodes.Status403Forbidden);
         }
 
         var isRequester = IsRequester();
@@ -122,7 +143,7 @@ public class KnowledgeBaseController : Controller
         catch (HttpRequestException ex)
             when (ex.StatusCode == HttpStatusCode.Forbidden)
         {
-            return Forbid();
+            return StatusCode(StatusCodes.Status403Forbidden);
         }
         catch (HttpRequestException)
         {
@@ -159,7 +180,7 @@ public class KnowledgeBaseController : Controller
 
         if (!isITStaff)
         {
-            return Forbid();
+            return StatusCode(StatusCodes.Status403Forbidden);
         }
 
         var filters = new KnowledgeArticleListViewModel
@@ -198,7 +219,7 @@ public class KnowledgeBaseController : Controller
         catch (HttpRequestException ex)
             when (ex.StatusCode == HttpStatusCode.Forbidden)
         {
-            return Forbid();
+            return StatusCode(StatusCodes.Status403Forbidden);
         }
         catch (HttpRequestException)
         {
@@ -228,7 +249,7 @@ public class KnowledgeBaseController : Controller
 
         if (!IsRequester() && !IsStaffOrAdmin())
         {
-            return Forbid();
+            return StatusCode(StatusCodes.Status403Forbidden);
         }
 
         if (id == Guid.Empty)
@@ -247,6 +268,14 @@ public class KnowledgeBaseController : Controller
                 return NotFound();
             }
 
+            var canManageArticle =
+                IsAdmin() ||
+                (IsITStaff() &&
+                 GetCurrentEmployeeId() is Guid employeeId &&
+                 article.AuthorId == employeeId);
+
+            ViewBag.CanManageArticle = canManageArticle;
+
             return View(article);
         }
         catch (UnauthorizedAccessException)
@@ -258,6 +287,11 @@ public class KnowledgeBaseController : Controller
             when (ex.StatusCode == HttpStatusCode.NotFound)
         {
             return NotFound();
+        }
+        catch (HttpRequestException ex)
+            when (ex.StatusCode == HttpStatusCode.Forbidden)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden);
         }
         catch (HttpRequestException)
         {
@@ -288,7 +322,7 @@ public class KnowledgeBaseController : Controller
 
         if (!IsRequester())
         {
-            return Forbid();
+            return StatusCode(StatusCodes.Status403Forbidden);
         }
 
         if (!ModelState.IsValid || model.ArticleId == Guid.Empty)
@@ -316,6 +350,11 @@ public class KnowledgeBaseController : Controller
         {
             HttpContext.Session.Clear();
             return RedirectToAction("Login", "Account");
+        }
+        catch (HttpRequestException ex)
+            when (ex.StatusCode == HttpStatusCode.Forbidden)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden);
         }
         catch (HttpRequestException)
         {
@@ -345,7 +384,7 @@ public class KnowledgeBaseController : Controller
 
         if (!IsStaffOrAdmin())
         {
-            return Forbid();
+            return StatusCode(StatusCodes.Status403Forbidden);
         }
 
         try
@@ -362,6 +401,11 @@ public class KnowledgeBaseController : Controller
         {
             HttpContext.Session.Clear();
             return RedirectToAction("Login", "Account");
+        }
+        catch (HttpRequestException ex)
+            when (ex.StatusCode == HttpStatusCode.Forbidden)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden);
         }
         catch (HttpRequestException)
         {
@@ -392,7 +436,7 @@ public class KnowledgeBaseController : Controller
 
         if (!IsStaffOrAdmin())
         {
-            return Forbid();
+            return StatusCode(StatusCodes.Status403Forbidden);
         }
 
         if (!ModelState.IsValid)
@@ -433,6 +477,11 @@ public class KnowledgeBaseController : Controller
             HttpContext.Session.Clear();
             return RedirectToAction("Login", "Account");
         }
+        catch (HttpRequestException ex)
+            when (ex.StatusCode == HttpStatusCode.Forbidden)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden);
+        }
         catch (HttpRequestException)
         {
             ModelState.AddModelError(
@@ -471,7 +520,7 @@ public class KnowledgeBaseController : Controller
 
         if (!IsStaffOrAdmin())
         {
-            return Forbid();
+            return StatusCode(StatusCodes.Status403Forbidden);
         }
 
         if (id == Guid.Empty)
@@ -488,6 +537,16 @@ public class KnowledgeBaseController : Controller
             if (article is null)
             {
                 return NotFound();
+            }
+
+            // Admin can edit all articles.
+            // ITStaff can only edit articles they authored.
+            if (!IsAdmin() &&
+                (!IsITStaff() ||
+                 GetCurrentEmployeeId() is not Guid employeeId ||
+                 article.AuthorId != employeeId))
+            {
+                return StatusCode(StatusCodes.Status403Forbidden);
             }
 
             if (article.Status == 3)
@@ -522,6 +581,11 @@ public class KnowledgeBaseController : Controller
         {
             return NotFound();
         }
+        catch (HttpRequestException ex)
+            when (ex.StatusCode == HttpStatusCode.Forbidden)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden);
+        }
         catch (HttpRequestException)
         {
             TempData["ErrorMessage"] =
@@ -552,7 +616,7 @@ public class KnowledgeBaseController : Controller
 
         if (!IsStaffOrAdmin())
         {
-            return Forbid();
+            return StatusCode(StatusCodes.Status403Forbidden);
         }
 
         if (id == Guid.Empty)
@@ -560,20 +624,48 @@ public class KnowledgeBaseController : Controller
             return NotFound();
         }
 
-        if (!ModelState.IsValid)
-        {
-            model.Categories =
-                await _knowledgeArticleApiService.GetCategoriesAsync(
-                    cancellationToken);
-
-            ViewBag.ArticleId = id;
-            return View(model);
-        }
-
         try
         {
+            var existingArticle =
+                await _knowledgeArticleApiService.GetByIdAsync(
+                    id,
+                    cancellationToken);
+
+            if (existingArticle is null)
+            {
+                return NotFound();
+            }
+
+            // Admin can edit all articles.
+            // ITStaff can only edit articles they authored.
+            if (!IsAdmin() &&
+                (!IsITStaff() ||
+                 GetCurrentEmployeeId() is not Guid employeeId ||
+                 existingArticle.AuthorId != employeeId))
+            {
+                return StatusCode(StatusCodes.Status403Forbidden);
+            }
+
+            if (existingArticle.Status == 3)
+            {
+                TempData["ErrorMessage"] =
+                    "Archived articles cannot be edited.";
+
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            if (!ModelState.IsValid)
+            {
+                model.Categories =
+                    await _knowledgeArticleApiService.GetCategoriesAsync(
+                        cancellationToken);
+
+                ViewBag.ArticleId = id;
+                return View(model);
+            }
+
             var success = await _knowledgeArticleApiService.UpdateAsync(
-                id,
+                        id,
                 model,
                 cancellationToken);
 
@@ -600,6 +692,11 @@ public class KnowledgeBaseController : Controller
         {
             HttpContext.Session.Clear();
             return RedirectToAction("Login", "Account");
+        }
+        catch (HttpRequestException ex)
+            when (ex.StatusCode == HttpStatusCode.Forbidden)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden);
         }
         catch (HttpRequestException)
         {
@@ -643,7 +740,7 @@ public class KnowledgeBaseController : Controller
 
         if (!IsStaffOrAdmin())
         {
-            return Forbid();
+            return StatusCode(StatusCodes.Status403Forbidden);
         }
 
         if (id == Guid.Empty ||
@@ -651,9 +748,36 @@ public class KnowledgeBaseController : Controller
         {
             return BadRequest();
         }
-
         try
         {
+            var article =
+                await _knowledgeArticleApiService.GetByIdAsync(
+                    id,
+                    cancellationToken);
+
+            if (article is null)
+            {
+                return NotFound();
+            }
+
+            // Admin can change all articles.
+            // ITStaff can only change articles they authored.
+            if (!IsAdmin() &&
+                (!IsITStaff() ||
+                 GetCurrentEmployeeId() is not Guid employeeId ||
+                 article.AuthorId != employeeId))
+            {
+                return StatusCode(StatusCodes.Status403Forbidden);
+            }
+
+            if (article.Status == 3)
+            {
+                TempData["ErrorMessage"] =
+                    "Archived articles cannot be changed.";
+
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
             var success = await _knowledgeArticleApiService.ChangeStatusAsync(
                 id,
                 status,
@@ -682,6 +806,11 @@ public class KnowledgeBaseController : Controller
         {
             return NotFound();
         }
+        catch (HttpRequestException ex)
+            when (ex.StatusCode == HttpStatusCode.Forbidden)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden);
+        }
         catch (HttpRequestException)
         {
             TempData["ErrorMessage"] =
@@ -706,7 +835,7 @@ public class KnowledgeBaseController : Controller
             return RedirectToAction("Login", "Account");
 
         if (!IsStaffOrAdmin())
-            return Forbid();
+            return StatusCode(StatusCodes.Status403Forbidden);
 
         try
         {
@@ -719,6 +848,11 @@ public class KnowledgeBaseController : Controller
         {
             HttpContext.Session.Clear();
             return RedirectToAction("Login", "Account");
+        }
+        catch (HttpRequestException ex)
+            when (ex.StatusCode == HttpStatusCode.Forbidden)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden);
         }
         catch (HttpRequestException)
         {

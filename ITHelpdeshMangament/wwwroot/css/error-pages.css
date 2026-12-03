@@ -1,0 +1,289 @@
+﻿/* ==========================================================
+   Error pages - wwwroot/css/error-pages.css
+   AccessDenied / NotFound / ServerError / General
+   ========================================================== */
+
+.er-page {
+    min-height: calc(100vh - 260px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 0;
+}
+
+.er-card {
+    position: relative;
+    overflow: hidden;
+    width: 100%;
+    max-width: 880px;
+    display: grid;
+    grid-template-columns: 5fr 7fr;
+    border: 1px solid #eef0f4;
+    border-radius: 26px;
+    background: #fff;
+    box-shadow: 0 30px 60px -30px rgba(49, 46, 129, 0.45);
+}
+
+/* ---------- Left visual ---------- */
+.er-visual {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 40px 28px;
+    color: #fff;
+    text-align: center;
+    background: radial-gradient(circle at 20% 20%, rgba(129, 140, 248, 0.5), transparent 45%), linear-gradient(135deg, #312e81 0%, #4f46e5 55%, #7c3aed 100%);
+}
+
+    .er-visual::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background-image: linear-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+        background-size: 38px 38px;
+        -webkit-mask-image: radial-gradient(circle at 50% 45%, #000 15%, transparent 72%);
+        mask-image: radial-gradient(circle at 50% 45%, #000 15%, transparent 72%);
+        pointer-events: none;
+    }
+
+.er-icon {
+    width: 84px;
+    height: 84px;
+    border-radius: 24px;
+    display: grid;
+    place-items: center;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    backdrop-filter: blur(6px);
+}
+
+.er-code {
+    font-size: 4.6rem;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.04em;
+}
+
+.er-brand {
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    opacity: 0.8;
+}
+
+/* variants only change the accent of the visual */
+.er-denied .er-visual {
+    background: radial-gradient(circle at 20% 20%, rgba(244, 114, 182, 0.45), transparent 45%), linear-gradient(135deg, #3b1d6e 0%, #6d28d9 55%, #be185d 100%);
+}
+
+.er-server .er-visual {
+    background: radial-gradient(circle at 20% 20%, rgba(251, 146, 60, 0.4), transparent 45%), linear-gradient(135deg, #3b1d6e 0%, #6d28d9 50%, #e11d48 100%);
+}
+
+/* ---------- Right content ---------- */
+.er-body {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 44px 44px 40px;
+}
+
+.er-tag {
+    align-self: flex-start;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #4338ca;
+    background: #eef2ff;
+}
+
+.er-denied .er-tag {
+    color: #be185d;
+    background: #fdf2f8;
+}
+
+.er-server .er-tag {
+    color: #be123c;
+    background: #fff1f2;
+}
+
+.er-body h1 {
+    margin: 14px 0 10px;
+    font-size: 1.9rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: #111827;
+}
+
+.er-body > p {
+    margin: 0 0 20px;
+    font-size: 0.98rem;
+    line-height: 1.7;
+    color: #6b7280;
+}
+
+.er-hints {
+    margin: 0 0 24px;
+    padding: 16px 18px 16px 36px;
+    border-radius: 14px;
+    font-size: 0.86rem;
+    line-height: 1.8;
+    color: #4b5563;
+    background: #f8f9ff;
+    border: 1px solid #e0e7ff;
+}
+
+.er-info {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    margin: 0 0 24px;
+    padding: 12px 16px;
+    border-radius: 12px;
+    font-size: 0.82rem;
+    color: #6b7280;
+    background: #f9fafb;
+    border: 1px dashed #e5e7eb;
+}
+
+    .er-info strong {
+        color: #111827;
+    }
+
+.er-ref {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+    .er-ref code {
+        padding: 2px 8px;
+        border-radius: 6px;
+        font-size: 0.78rem;
+        color: #4338ca;
+        background: #eef2ff;
+    }
+
+    .er-ref button {
+        border: 0;
+        padding: 2px 8px;
+        border-radius: 6px;
+        font-size: 0.74rem;
+        font-weight: 600;
+        color: #4f46e5;
+        background: transparent;
+    }
+
+        .er-ref button:hover {
+            background: #eef2ff;
+        }
+
+.er-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.er-btn {
+    height: 46px;
+    padding: 0 22px;
+    border: 1.5px solid transparent;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition: transform 0.15s, filter 0.15s, border-color 0.15s, color 0.15s;
+}
+
+    .er-btn:hover {
+        transform: translateY(-1px);
+    }
+
+.er-btn-primary {
+    color: #fff;
+    background: linear-gradient(135deg, #4f46e5, #7c3aed);
+    box-shadow: 0 12px 24px -14px rgba(79, 70, 229, 0.9);
+}
+
+    .er-btn-primary:hover {
+        color: #fff;
+        filter: brightness(1.08);
+    }
+
+.er-btn-outline {
+    color: #4b5563;
+    border-color: #e5e7eb;
+    background: #fff;
+}
+
+    .er-btn-outline:hover {
+        color: #4f46e5;
+        border-color: #c7d2fe;
+    }
+
+.er-foot {
+    margin-top: 22px;
+    padding-top: 16px;
+    border-top: 1px solid #f1f2f6;
+    font-size: 0.82rem;
+    color: #9ca3af;
+}
+
+    .er-foot a {
+        color: #4f46e5;
+        font-weight: 600;
+        text-decoration: none;
+    }
+
+        .er-foot a:hover {
+            text-decoration: underline;
+        }
+
+@media (max-width: 767.98px) {
+    .er-card {
+        grid-template-columns: 1fr;
+    }
+
+    .er-visual {
+        padding: 28px 20px;
+        flex-direction: row;
+        gap: 18px;
+    }
+
+    .er-icon {
+        width: 60px;
+        height: 60px;
+        border-radius: 18px;
+    }
+
+    .er-code {
+        font-size: 3rem;
+    }
+
+    .er-brand {
+        display: none;
+    }
+
+    .er-body {
+        padding: 28px 22px;
+    }
+
+        .er-body h1 {
+            font-size: 1.5rem;
+        }
+}

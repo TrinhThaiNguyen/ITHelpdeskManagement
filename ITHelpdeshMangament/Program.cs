@@ -76,9 +76,14 @@ var app = builder.Build();
 // Configure HTTP request pipeline
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Home/Error");
+    app.UseExceptionHandler("/Error/ServerError");
     app.UseHsts();
 }
+
+// Handle HTTP status codes
+app.UseStatusCodePagesWithReExecute(
+    "/Error/General",
+    "?statusCode={0}");
 
 app.UseHttpsRedirection();
 app.UseRouting();

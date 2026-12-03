@@ -46,19 +46,26 @@ public class KnowledgeArticleApiService
     }
 
     private async Task<T?> SendAsync<T>(
-        HttpRequestMessage request,
-        CancellationToken cancellationToken)
+     HttpRequestMessage request,
+     CancellationToken cancellationToken)
     {
         using (request)
         using (var response = await _httpClient.SendAsync(
             request,
             cancellationToken))
         {
-            if (response.StatusCode == HttpStatusCode.Unauthorized ||
-                response.StatusCode == HttpStatusCode.Forbidden)
+            if (response.StatusCode == HttpStatusCode.Unauthorized)
             {
                 throw new UnauthorizedAccessException(
-                    "You are not authorized to perform this operation.");
+                    "Authentication session has expired.");
+            }
+
+            if (response.StatusCode == HttpStatusCode.Forbidden)
+            {
+                throw new HttpRequestException(
+                    "You are not authorized to perform this operation.",
+                    null,
+                    HttpStatusCode.Forbidden);
             }
 
             response.EnsureSuccessStatusCode();
@@ -167,11 +174,18 @@ public class KnowledgeArticleApiService
         using var response = await _httpClient.SendAsync(
             request, cancellationToken);
 
-        if (response.StatusCode == HttpStatusCode.Unauthorized ||
-            response.StatusCode == HttpStatusCode.Forbidden)
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
             throw new UnauthorizedAccessException(
-                "You are not authorized to submit feedback.");
+                "Authentication session has expired.");
+        }
+
+        if (response.StatusCode == HttpStatusCode.Forbidden)
+        {
+            throw new HttpRequestException(
+                "You are not authorized to submit feedback.",
+                null,
+                HttpStatusCode.Forbidden);
         }
 
         return response.IsSuccessStatusCode;
@@ -251,11 +265,18 @@ public class KnowledgeArticleApiService
             request,
             cancellationToken);
 
-        if (response.StatusCode == HttpStatusCode.Unauthorized ||
-            response.StatusCode == HttpStatusCode.Forbidden)
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
             throw new UnauthorizedAccessException(
-                "You are not authorized to update this article.");
+                "Authentication session has expired.");
+        }
+
+        if (response.StatusCode == HttpStatusCode.Forbidden)
+        {
+            throw new HttpRequestException(
+                "You are not authorized to update this article.",
+                null,
+                HttpStatusCode.Forbidden);
         }
 
         return response.IsSuccessStatusCode;
@@ -279,11 +300,18 @@ public class KnowledgeArticleApiService
             request,
             cancellationToken);
 
-        if (response.StatusCode == HttpStatusCode.Unauthorized ||
-            response.StatusCode == HttpStatusCode.Forbidden)
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
             throw new UnauthorizedAccessException(
-                "You are not authorized to change this article status.");
+                "Authentication session has expired.");
+        }
+
+        if (response.StatusCode == HttpStatusCode.Forbidden)
+        {
+            throw new HttpRequestException(
+                "You are not authorized to change this article status.",
+                null,
+                HttpStatusCode.Forbidden);
         }
 
         return response.IsSuccessStatusCode;
