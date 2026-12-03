@@ -1,0 +1,303 @@
+﻿@model ITHelpdeshMangament.Models.Employees.EmployeeListViewModel
+
+@{
+    ViewData["Title"] = "Employee Management";
+
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+
+    string Initial(string? name) =>
+        string.IsNullOrWhiteSpace(name)
+            ? "?"
+            : name.Trim()[0].ToString().ToUpperInvariant();
+
+    string ShortId(Guid id)
+    {
+        var value = id.ToString();
+        return value.Length > 8 ? value[..8] : value;
+    }
+}
+
+@section Styles {
+    <link rel="stylesheet"
+          href="~/css/employees.css"
+          asp-append-version="true" />
+}
+
+<div class="em-page container-fluid py-4">
+
+    <!-- Header -->
+    <div class="em-header d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h2>Employee Management</h2>
+            <p>Manage employee information and department assignments</p>
+        </div>
+
+        <a asp-controller="Employees"
+           asp-action="Create"
+           class="em-btn-create">
+            <span>+</span>
+            Add Employee
+        </a>
+    </div>
+
+    <!-- Notifications -->
+    @if (TempData["SuccessMessage"] is string successMessage)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            @successMessage
+            <button type="button"
+                    class="btn-close"
+                    data-bs-dismiss="alert"
+                    aria-label="Close"></button>
+        </div>
+    }
+
+    @if (TempData["ErrorMessage"] is string errorMessage)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            @errorMessage
+            <button type="button"
+                    class="btn-close"
+                    data-bs-dismiss="alert"
+                    aria-label="Close"></button>
+        </div>
+    }
+
+    <!-- Statistics -->
+    <div class="row g-3 mb-4">
+
+        <div class="col-12 col-md-4">
+            <div class="em-stat-card">
+                <div class="em-stat-label">Total Employees</div>
+                <div class="em-stat-value">@Model.TotalEmployees</div>
+                <div class="em-stat-description">Matching your current filters</div>
+            </div>
+        </div>
+
+        <div class="col-12 col-md-4">
+            <div class="em-stat-card">
+                <div class="em-stat-label">Active Employees</div>
+                <div class="em-stat-value text-success">@Model.ActiveEmployees</div>
+                <div class="em-stat-description">Currently active</div>
+            </div>
+        </div>
+
+        <div class="col-12 col-md-4">
+            <div class="em-stat-card">
+                <div class="em-stat-label">Inactive Employees</div>
+                <div class="em-stat-value text-secondary">@Model.InactiveEmployees</div>
+                <div class="em-stat-description">Deactivated accounts</div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Search and filters -->
+    <div class="em-card em-filter-card">
+        <form asp-controller="Employees"
+              asp-action="Index"
+              method="get">
+
+            <div class="row g-3 align-items-end">
+
+                <div class="col-12 col-md-7">
+                    <label for="searchTerm" class="em-label">
+                        Search Employees
+                    </label>
+
+                    <input type="text"
+                           id="searchTerm"
+                           name="searchTerm"
+                           value="@Model.SearchTerm"
+                           class="form-control"
+                           placeholder="Search by name, email, phone or department..." />
+                </div>
+
+                <div class="col-12 col-md-3">
+                    <label for="statusFilter" class="em-label">
+                        Account Status
+                    </label>
+
+                    <select id="statusFilter"
+                            name="statusFilter"
+                            class="form-select">
+
+                        <option value="">All statuses</option>
+
+                        <option value="active"
+                                selected="@(Model.StatusFilter?.Equals("active", StringComparison.OrdinalIgnoreCase) == true)">
+                            Active
+                        </option>
+
+                        <option value="inactive"
+                                selected="@(Model.StatusFilter?.Equals("inactive", StringComparison.OrdinalIgnoreCase) == true)">
+                            Inactive
+                        </option>
+
+                    </select>
+                </div>
+
+                <div class="col-12 col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn em-btn-search flex-grow-1">
+                        Search
+                    </button>
+
+                    <a asp-action="Index" class="btn em-btn-reset">
+                        Reset
+                    </a>
+                </div>
+
+            </div>
+        </form>
+    </div>
+
+    <!-- Employee table -->
+    <div class="em-card em-table-card">
+
+        <div class="em-table-heading">
+            <div>
+                <h3>Employees</h3>
+                <p>@Model.TotalEmployees employee(s) found</p>
+            </div>
+        </div>
+
+        @if (Model.Employees.Count == 0)
+        {
+            <div class="em-empty">
+                <div class="em-empty-icon">?</div>
+                <h5>No employees found</h5>
+                <p>Try changing your search keyword or status filter.</p>
+
+                <a asp-action="Index" class="em-btn-reset">
+                    Clear filters
+                </a>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table em-table align-middle mb-0">
+
+                    <thead>
+                        <tr>
+                            <th>Employee</th>
+                            <th>Department</th>
+                            <th>Phone Number</th>
+                            <th>Status</th>
+                            <th>Created At</th>
+                            <th class="text-center">Actions</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        @foreach (var employee in Model.Employees)
+                        {
+                            var created = employee.CreatedAt.ToLocalTime();
+
+                            <tr>
+                                <td>
+                                    <div class="em-employee-cell">
+                                        <div class="em-avatar">
+                                            @Initial(employee.FullName)
+                                        </div>
+
+                                        <div class="em-employee-info">
+                                            <a asp-action="Details"
+                                               asp-route-id="@employee.Id"
+                                               class="em-employee-name">
+                                                @employee.FullName
+                                            </a>
+
+                                            <span class="em-employee-email">
+                                                @employee.Email
+                                            </span>
+
+                                            <span class="em-employee-id"
+                                                  title="@employee.Id">
+                                                #@ShortId(employee.Id)
+                                            </span>
+                                        </div>
+                                    </div>
+                                </td>
+
+                                <td>
+                                    <span class="em-department">
+                                        @employee.DepartmentName
+                                    </span>
+                                </td>
+
+                                <td class="em-muted">
+                                    @(string.IsNullOrWhiteSpace(employee.PhoneNumber)
+                                                                ? "Not provided"
+                                                                : employee.PhoneNumber)
+                        </td>
+
+                                <td>
+                            @if (employee.IsActive)
+                                    {
+                                        <span class="em-status active">
+                                            Active
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="em-status inactive">
+                                            Inactive
+                                        </span>
+                                    }
+                                </td>
+
+                                <td>
+                                    <div class="em-date">
+                                        @created.ToString("MMM dd, yyyy", inv)
+                                    </div>
+                                    <div class="em-time">
+                                        @created.ToString("HH:mm", inv)
+                                    </div>
+                                </td>
+
+                                <td>
+                                    <div class="em-actions">
+
+                                        <a asp-action="Details"
+                                           asp-route-id="@employee.Id"
+                                           class="em-action-btn view"
+                                           title="View details">
+                                            View
+                                        </a>
+
+                                        <a asp-action="Edit"
+                                           asp-route-id="@employee.Id"
+                                           class="em-action-btn edit"
+                                           title="Edit employee">
+                                            Edit
+                                        </a>
+
+                                        @if (employee.IsActive)
+                                        {
+                                            <form asp-action="Deactivate"
+                                                  asp-route-id="@employee.Id"
+                                                  method="post"
+                                                  onsubmit="return confirm('Are you sure you want to deactivate this employee?');">
+
+                                                <button type="submit"
+                                                        class="em-action-btn deactivate">
+                                                    Deactivate
+                                                </button>
+
+                                            </form>
+                                        }
+
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+
+                </table>
+            </div>
+        }
+
+    </div>
+
+</div>

@@ -1,0 +1,421 @@
+﻿
+/* ================================
+   EMPLOYEE MANAGEMENT
+================================ */
+
+.em-page {
+    color: #172033;
+}
+
+/* Header */
+
+.em-header {
+    margin-bottom: 24px;
+}
+
+    .em-header h2 {
+        font-size: 1.65rem;
+        font-weight: 800;
+        margin: 0 0 6px;
+        color: #172033;
+    }
+
+    .em-header p {
+        color: #718096;
+        margin: 0;
+        font-size: 0.92rem;
+    }
+
+.em-btn-create {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 11px 17px;
+    border-radius: 10px;
+    background: #2563eb;
+    color: #fff;
+    text-decoration: none;
+    font-size: 0.9rem;
+    font-weight: 700;
+    transition: background 0.2s, transform 0.2s;
+}
+
+    .em-btn-create:hover {
+        background: #1d4ed8;
+        color: #fff;
+        transform: translateY(-1px);
+    }
+
+    .em-btn-create span {
+        font-size: 1.25rem;
+        line-height: 1;
+    }
+
+/* Cards */
+
+.em-card,
+.em-stat-card {
+    background: #fff;
+    border: 1px solid #e8edf5;
+    border-radius: 14px;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.035);
+}
+
+.em-stat-card {
+    height: 100%;
+    padding: 20px;
+}
+
+.em-stat-label {
+    color: #64748b;
+    font-size: 0.84rem;
+    font-weight: 600;
+}
+
+.em-stat-value {
+    margin-top: 8px;
+    font-size: 1.85rem;
+    font-weight: 800;
+    color: #172033;
+    line-height: 1.2;
+}
+
+.em-stat-description {
+    margin-top: 7px;
+    color: #94a3b8;
+    font-size: 0.8rem;
+}
+
+/* Filters */
+
+.em-filter-card {
+    padding: 22px;
+    margin-bottom: 22px;
+}
+
+.em-label {
+    display: block;
+    margin-bottom: 8px;
+    color: #475569;
+    font-size: 0.84rem;
+    font-weight: 700;
+}
+
+.em-filter-card .form-control,
+.em-filter-card .form-select {
+    min-height: 43px;
+    border: 1px solid #dce3ed;
+    border-radius: 9px;
+    font-size: 0.88rem;
+    color: #334155;
+}
+
+    .em-filter-card .form-control:focus,
+    .em-filter-card .form-select:focus {
+        border-color: #60a5fa;
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+    }
+
+.em-btn-search {
+    min-height: 43px;
+    border: 0;
+    border-radius: 9px;
+    background: #2563eb;
+    color: #fff;
+    font-size: 0.86rem;
+    font-weight: 700;
+}
+
+    .em-btn-search:hover {
+        background: #1d4ed8;
+        color: #fff;
+    }
+
+.em-btn-reset {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 43px;
+    padding: 0 13px;
+    border: 1px solid #dce3ed;
+    border-radius: 9px;
+    background: #fff;
+    color: #475569;
+    font-size: 0.86rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+    .em-btn-reset:hover {
+        background: #f8fafc;
+        color: #1e293b;
+    }
+
+/* Table */
+
+.em-table-card {
+    overflow: hidden;
+}
+
+.em-table-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 21px 23px;
+    border-bottom: 1px solid #edf1f6;
+}
+
+    .em-table-heading h3 {
+        margin: 0;
+        color: #172033;
+        font-size: 1.05rem;
+        font-weight: 800;
+    }
+
+    .em-table-heading p {
+        margin: 5px 0 0;
+        color: #94a3b8;
+        font-size: 0.82rem;
+    }
+
+.em-table {
+    min-width: 900px;
+}
+
+    .em-table thead th {
+        padding: 15px 17px;
+        background: #f8fafc;
+        color: #64748b;
+        border-bottom: 1px solid #e8edf5;
+        font-size: 0.76rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.035em;
+        white-space: nowrap;
+    }
+
+    .em-table tbody td {
+        padding: 16px 17px;
+        border-bottom: 1px solid #edf1f6;
+        color: #475569;
+        font-size: 0.86rem;
+    }
+
+    .em-table tbody tr:last-child td {
+        border-bottom: 0;
+    }
+
+    .em-table tbody tr:hover {
+        background: #fafcff;
+    }
+
+/* Employee information */
+
+.em-employee-cell {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 220px;
+}
+
+.em-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    border-radius: 12px;
+    background: #eff6ff;
+    color: #2563eb;
+    font-size: 1rem;
+    font-weight: 800;
+}
+
+.em-employee-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.em-employee-name {
+    color: #1e293b;
+    font-weight: 750;
+    text-decoration: none;
+}
+
+    .em-employee-name:hover {
+        color: #2563eb;
+    }
+
+.em-employee-email {
+    margin-top: 3px;
+    color: #64748b;
+    font-size: 0.8rem;
+    overflow-wrap: anywhere;
+}
+
+.em-employee-id {
+    margin-top: 3px;
+    color: #94a3b8;
+    font-size: 0.7rem;
+}
+
+.em-department {
+    color: #334155;
+    font-weight: 600;
+}
+
+.em-muted {
+    color: #64748b !important;
+}
+
+/* Status */
+
+.em-status {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 10px;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 750;
+}
+
+    .em-status.active {
+        background: #dcfce7;
+        color: #15803d;
+    }
+
+    .em-status.inactive {
+        background: #f1f5f9;
+        color: #64748b;
+    }
+
+/* Date */
+
+.em-date {
+    color: #334155;
+    font-weight: 650;
+    white-space: nowrap;
+}
+
+.em-time {
+    margin-top: 3px;
+    color: #94a3b8;
+    font-size: 0.78rem;
+}
+
+/* Actions */
+
+.em-actions {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 180px;
+}
+
+    .em-actions form {
+        margin: 0;
+    }
+
+.em-action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 30px;
+    padding: 5px 9px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+    .em-action-btn.view {
+        background: #eff6ff;
+        color: #2563eb;
+    }
+
+        .em-action-btn.view:hover {
+            background: #dbeafe;
+        }
+
+    .em-action-btn.edit {
+        background: #fef3c7;
+        color: #a16207;
+    }
+
+        .em-action-btn.edit:hover {
+            background: #fde68a;
+        }
+
+    .em-action-btn.deactivate {
+        background: #fee2e2;
+        color: #b91c1c;
+    }
+
+        .em-action-btn.deactivate:hover {
+            background: #fecaca;
+        }
+
+/* Empty state */
+
+.em-empty {
+    padding: 55px 20px;
+    text-align: center;
+}
+
+.em-empty-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 54px;
+    height: 54px;
+    margin: 0 auto 15px;
+    border-radius: 16px;
+    background: #f1f5f9;
+    color: #64748b;
+    font-size: 1.5rem;
+    font-weight: 800;
+}
+
+.em-empty h5 {
+    color: #1e293b;
+    font-size: 1rem;
+    font-weight: 800;
+}
+
+.em-empty p {
+    margin: 7px 0 18px;
+    color: #94a3b8;
+    font-size: 0.86rem;
+}
+
+/* Responsive */
+
+@media (max-width: 767.98px) {
+    .em-page {
+        padding-top: 20px !important;
+    }
+
+    .em-header h2 {
+        font-size: 1.4rem;
+    }
+
+    .em-btn-create {
+        width: 100%;
+    }
+
+    .em-filter-card {
+        padding: 16px;
+    }
+
+    .em-table-heading {
+        padding: 17px;
+    }
+}

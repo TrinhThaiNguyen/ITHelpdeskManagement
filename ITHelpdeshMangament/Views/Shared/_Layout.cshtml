@@ -166,6 +166,20 @@
                     @Icon("list") My Articles
                 </a>
             }
+
+            @* Employee Management - Admin only *@
+            @if (roles.Any(role =>
+                role.Trim().Equals("Admin", StringComparison.OrdinalIgnoreCase)))
+            {
+                <div class="nav-section">Administration</div>
+
+                <a class="@Active(IsController("Employees"), "side-link")"
+                   asp-controller="Employees"
+                   asp-action="Index">
+                    @Icon("list") Employee Management
+                </a>
+            }
+
             <div class="nav-section">General</div>
             <a class="@Active(IsController("Notifications"), "side-link")" asp-controller="Notifications" asp-action="Index">
                 @Icon("bell") Notifications

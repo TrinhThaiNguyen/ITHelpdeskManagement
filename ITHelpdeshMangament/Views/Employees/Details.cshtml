@@ -1,0 +1,143 @@
+﻿@model ITHelpdeshMangament.Models.Employees.EmployeeViewModel
+
+@{
+    ViewData["Title"] = "Employee Details";
+
+    var created = Model.CreatedAt.ToLocalTime();
+}
+
+@section Styles {
+    <link rel="stylesheet"
+          href="~/css/employees.css"
+          asp-append-version="true" />
+}
+
+<div class="em-page container-fluid py-4">
+
+    <div class="em-header d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h2>Employee Details</h2>
+            <p>View employee profile and account information</p>
+        </div>
+
+        <a asp-controller="Employees"
+           asp-action="Edit"
+           asp-route-id="@Model.Id"
+           class="em-btn-create">
+            Edit Employee
+        </a>
+    </div>
+
+    <div class="em-card p-4" style="max-width: 900px;">
+
+        <!-- Employee profile -->
+        <div class="d-flex flex-wrap align-items-center gap-3 mb-4">
+
+            <div class="em-avatar" style="width: 64px; height: 64px; font-size: 1.5rem;">
+                @(string.IsNullOrWhiteSpace(Model.FullName)
+                                ? "?"
+                                : Model.FullName.Trim()[0].ToString().ToUpperInvariant())
+            </div>
+
+            <div>
+                <h4 class="fw-bold mb-1">@Model.FullName</h4>
+
+                <div class="text-muted small">
+                    @Model.Email
+                </div>
+
+                <div class="mt-2">
+                    @if (Model.IsActive)
+                    {
+                        <span class="em-status active">Active</span>
+                    }
+                    else
+                    {
+                        <span class="em-status inactive">Inactive</span>
+                    }
+                </div>
+            </div>
+
+        </div>
+
+        <hr />
+
+        <h5 class="fw-bold mb-3">Personal Information</h5>
+
+        <div class="row g-4">
+
+            <div class="col-12 col-md-6">
+                <div class="em-stat-label">Full Name</div>
+                <div class="fw-semibold mt-1">@Model.FullName</div>
+            </div>
+
+            <div class="col-12 col-md-6">
+                <div class="em-stat-label">Email Address</div>
+                <div class="fw-semibold mt-1">@Model.Email</div>
+            </div>
+
+            <div class="col-12 col-md-6">
+                <div class="em-stat-label">Phone Number</div>
+                <div class="fw-semibold mt-1">
+                    @(string.IsNullOrWhiteSpace(Model.PhoneNumber)
+                                        ? "Not provided"
+                                        : Model.PhoneNumber)
+                </div>
+            </div>
+
+            <div class="col-12 col-md-6">
+                <div class="em-stat-label">Department</div>
+                <div class="fw-semibold mt-1">@Model.DepartmentName</div>
+            </div>
+
+        </div>
+
+        <hr class="my-4" />
+
+        <h5 class="fw-bold mb-3">System Information</h5>
+
+        <div class="row g-4">
+
+            <div class="col-12 col-md-6">
+                <div class="em-stat-label">Employee ID</div>
+                <div class="fw-semibold mt-1 text-break">@Model.Id</div>
+            </div>
+
+            <div class="col-12 col-md-6">
+                <div class="em-stat-label">Created At</div>
+                <div class="fw-semibold mt-1">
+                    @created.ToString("MMM dd, yyyy HH:mm")
+                </div>
+            </div>
+
+            <div class="col-12 col-md-6">
+                <div class="em-stat-label">Account Status</div>
+                <div class="fw-semibold mt-1">
+                    @(Model.IsActive ? "Active" : "Inactive")
+                </div>
+            </div>
+
+        </div>
+
+        <hr class="my-4" />
+
+        <div class="d-flex flex-wrap justify-content-end gap-2">
+
+            <a asp-controller="Employees"
+               asp-action="Index"
+               class="btn btn-light border px-4">
+                Back to Employees
+            </a>
+
+            <a asp-controller="Employees"
+               asp-action="Edit"
+               asp-route-id="@Model.Id"
+               class="btn btn-primary px-4">
+                Edit Employee
+            </a>
+
+        </div>
+
+    </div>
+
+</div>

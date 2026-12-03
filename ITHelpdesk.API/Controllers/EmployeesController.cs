@@ -1,11 +1,14 @@
+
 using ITHelpdesk.Application.DTOs.Employees;
 using ITHelpdesk.Application.Interfaces.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ITHelpdesk.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class EmployeesController : ControllerBase
 {
     private readonly IEmployeeService _employeeService;
@@ -16,6 +19,7 @@ public class EmployeesController : ControllerBase
     }
 
     [HttpGet]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> GetAll(
         CancellationToken cancellationToken)
     {
@@ -25,8 +29,9 @@ public class EmployeesController : ControllerBase
     }
 
     [HttpGet("it-staff")]
+    [Authorize(Roles = "Admin,ITStaff")]
     public async Task<IActionResult> GetActiveITStaff(
-    CancellationToken cancellationToken)
+        CancellationToken cancellationToken)
     {
         var employees = await _employeeService.GetActiveITStaffAsync(
             cancellationToken);
@@ -35,6 +40,7 @@ public class EmployeesController : ControllerBase
     }
 
     [HttpGet("{id:guid}")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> GetById(
         Guid id,
         CancellationToken cancellationToken)
@@ -53,6 +59,7 @@ public class EmployeesController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Create(
         [FromBody] CreateEmployeeRequest request,
         CancellationToken cancellationToken)
@@ -74,6 +81,7 @@ public class EmployeesController : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Update(
         Guid id,
         [FromBody] UpdateEmployeeRequest request,
@@ -97,6 +105,7 @@ public class EmployeesController : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Deactivate(
         Guid id,
         CancellationToken cancellationToken)

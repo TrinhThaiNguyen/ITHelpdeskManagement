@@ -3,6 +3,8 @@ using ITHelpdeshMangament.Services.Dashboard;
 using ITHelpdeshMangament.Services.KnowledgeBase;
 using ITHelpdeshMangament.Services.Notifications;
 using ITHelpdeshMangament.Services.Tickets;
+using ITHelpdeshMangament.Services.Employees;
+using ITHelpdeshMangament.Services.Departments;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -52,6 +54,18 @@ builder.Services.AddHttpClient<NotificationApiService>(client =>
 });
 
 builder.Services.AddHttpClient<KnowledgeArticleApiService>(client =>
+{
+    client.BaseAddress = apiUri;
+    client.Timeout = TimeSpan.FromSeconds(30);
+});
+
+builder.Services.AddHttpClient<DepartmentApiService>(client =>
+{
+    client.BaseAddress = apiUri;
+    client.Timeout = TimeSpan.FromSeconds(30);
+});
+
+builder.Services.AddHttpClient<EmployeeApiService>(client =>
 {
     client.BaseAddress = apiUri;
     client.Timeout = TimeSpan.FromSeconds(30);
