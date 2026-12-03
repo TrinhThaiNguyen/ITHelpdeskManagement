@@ -86,6 +86,19 @@ public class DepartmentApiService
             cancellationToken) ?? [];
     }
 
+    public async Task<DepartmentViewModel?> GetByIdAsync(
+    Guid id,
+    CancellationToken cancellationToken = default)
+    {
+        using var request = CreateRequest(
+            HttpMethod.Get,
+            $"api/departments/{id}");
+
+        return await SendAsync<DepartmentViewModel>(
+            request,
+            cancellationToken);
+    }
+
     public async Task<List<DepartmentViewModel>> GetActiveAsync(
         CancellationToken cancellationToken = default)
     {
@@ -95,5 +108,111 @@ public class DepartmentApiService
             .Where(department => department.IsActive)
             .OrderBy(department => department.Name)
             .ToList();
+    }
+
+    public async Task<bool> CreateAsync(
+        DepartmentFormViewModel model,
+        CancellationToken cancellationToken = default)
+    {
+        using var request = CreateRequest(
+            HttpMethod.Post,
+            "api/departments");
+
+        request.Content = JsonContent.Create(new
+        {
+            name = model.Name,
+            description = model.Description
+        });
+
+        using var response = await _httpClient.SendAsync(
+            request,
+            cancellationToken);
+
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            throw new UnauthorizedAccessException(
+                "Authentication session has expired.");
+        }
+
+        if (response.StatusCode == HttpStatusCode.Forbidden)
+        {
+            throw new HttpRequestException(
+                "You are not authorized to perform this operation.",
+                null,
+                HttpStatusCode.Forbidden);
+        }
+
+        response.EnsureSuccessStatusCode();
+
+        return response.IsSuccessStatusCode;
+    }
+
+    public async Task<bool> UpdateAsync(
+    Guid id,
+    DepartmentFormViewModel model,
+    CancellationToken cancellationToken = default)
+    {
+        using var request = CreateRequest(
+            HttpMethod.Put,
+            $"api/departments/{id}");
+
+        request.Content = JsonContent.Create(new
+        {
+            name = model.Name,
+            description = model.Description
+        });
+
+        using var response = await _httpClient.SendAsync(
+            request,
+            cancellationToken);
+
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            throw new UnauthorizedAccessException(
+                "Authentication session has expired.");
+        }
+
+        if (response.StatusCode == HttpStatusCode.Forbidden)
+        {
+            throw new HttpRequestException(
+                "You are not authorized to perform this operation.",
+                null,
+                HttpStatusCode.Forbidden);
+        }
+
+        response.EnsureSuccessStatusCode();
+
+        return response.IsSuccessStatusCode;
+    }
+
+    public async Task<bool> DeactivateAsync(
+    Guid id,
+    CancellationToken cancellationToken = default)
+    {
+        using var request = CreateRequest(
+            HttpMethod.Delete,
+            $"api/departments/{id}");
+
+        using var response = await _httpClient.SendAsync(
+            request,
+            cancellationToken);
+
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            throw new UnauthorizedAccessException(
+                "Authentication session has expired.");
+        }
+
+        if (response.StatusCode == HttpStatusCode.Forbidden)
+        {
+            throw new HttpRequestException(
+                "You are not authorized to perform this operation.",
+                null,
+                HttpStatusCode.Forbidden);
+        }
+
+        response.EnsureSuccessStatusCode();
+
+        return response.IsSuccessStatusCode;
     }
 }
