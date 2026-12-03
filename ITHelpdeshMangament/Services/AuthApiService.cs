@@ -44,4 +44,6 @@ public class AuthApiResponse
     public string Email { get; set; } = string.Empty;
 
     public IList<string> Roles { get; set; } = new List<string>();
+
+    public Guid? EmployeeId { get; set; }
 }

@@ -75,6 +75,13 @@ public class AccountController : Controller
                 "ExpiresAtUtc",
                 result.ExpiresAtUtc.ToString("O"));
 
+            if (result.EmployeeId.HasValue)
+            {
+                HttpContext.Session.SetString(
+                    "EmployeeId",
+                    result.EmployeeId.Value.ToString());
+            }
+
             if (result.Roles.Any(role =>
                 role.Equals("Requester", StringComparison.OrdinalIgnoreCase)))
             {

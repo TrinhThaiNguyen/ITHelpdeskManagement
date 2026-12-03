@@ -155,7 +155,8 @@ public class AuthService : IAuthService
             AccessToken = accessToken,
             ExpiresAtUtc = expiresAt,
             Email = user.Email ?? string.Empty,
-            Roles = roles
+            Roles = roles,
+            EmployeeId = user.EmployeeId
         };
     }
 }

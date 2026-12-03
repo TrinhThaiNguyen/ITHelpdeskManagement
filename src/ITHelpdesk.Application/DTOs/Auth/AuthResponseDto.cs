@@ -1,3 +1,4 @@
+
 namespace ITHelpdesk.Application.DTOs.Auth;
 
 public class AuthResponseDto
@@ -9,4 +10,6 @@ public class AuthResponseDto
     public string Email { get; set; } = string.Empty;
 
     public IList<string> Roles { get; set; } = new List<string>();
+
+    public Guid? EmployeeId { get; set; }
 }
