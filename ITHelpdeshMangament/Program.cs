@@ -1,10 +1,11 @@
 using ITHelpdeshMangament.Services;
 using ITHelpdeshMangament.Services.Dashboard;
+using ITHelpdeshMangament.Services.Departments;
+using ITHelpdeshMangament.Services.Employees;
 using ITHelpdeshMangament.Services.KnowledgeBase;
 using ITHelpdeshMangament.Services.Notifications;
 using ITHelpdeshMangament.Services.Tickets;
-using ITHelpdeshMangament.Services.Employees;
-using ITHelpdeshMangament.Services.Departments;
+using ITHelpdeshMangament.Services.Users;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -66,6 +67,12 @@ builder.Services.AddHttpClient<DepartmentApiService>(client =>
 });
 
 builder.Services.AddHttpClient<EmployeeApiService>(client =>
+{
+    client.BaseAddress = apiUri;
+    client.Timeout = TimeSpan.FromSeconds(30);
+});
+
+builder.Services.AddHttpClient<UserManagementApiService>(client =>
 {
     client.BaseAddress = apiUri;
     client.Timeout = TimeSpan.FromSeconds(30);

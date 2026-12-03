@@ -184,6 +184,12 @@
                    asp-action="Index">
                     @Icon("list") Department Management
                 </a>
+
+                <a class="@Active(IsController("Users"), "side-link")"
+                   asp-controller="Users"
+                   asp-action="Index">
+                    @Icon("users") User Management
+                </a>
             }
 
             <div class="nav-section">General</div>

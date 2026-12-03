@@ -106,12 +106,12 @@ public static class DependencyInjection
                 ClockSkew = TimeSpan.Zero
             };
 
+
             options.Events = new JwtBearerEvents
             {
                 OnMessageReceived = context =>
                 {
                     var accessToken = context.Request.Query["access_token"];
-
                     var path = context.HttpContext.Request.Path;
 
                     if (!string.IsNullOrEmpty(accessToken) &&
@@ -121,8 +121,41 @@ public static class DependencyInjection
                     }
 
                     return Task.CompletedTask;
+                },
+
+                OnTokenValidated = async context =>
+                {
+                    var userIdClaim = context.Principal?
+                        .FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier);
+
+                    var roleVersionClaim = context.Principal?
+                        .FindFirst("role_version");
+
+                    if (userIdClaim == null ||
+                        roleVersionClaim == null ||
+                        !Guid.TryParse(userIdClaim.Value, out var userId) ||
+                        !int.TryParse(roleVersionClaim.Value, out var tokenVersion))
+                    {
+                        context.Fail("Invalid user or role version claim.");
+                        return;
+                    }
+
+                    var dbContext = context.HttpContext.RequestServices
+                        .GetRequiredService<AppDbContext>();
+
+                    var currentVersion = await dbContext.Users
+                        .AsNoTracking()
+                        .Where(user => user.Id == userId)
+                        .Select(user => (int?)user.RoleVersion)
+                        .SingleOrDefaultAsync();
+
+                    if (currentVersion == null || currentVersion.Value != tokenVersion)
+                    {
+                        context.Fail("Your account permissions have changed. Please log in again.");
+                    }
                 }
             };
+
         });
 
         // Register Unit of Work
@@ -146,13 +179,13 @@ public static class DependencyInjection
         services.AddScoped<IEmployeeService, EmployeeService>();
         services.AddScoped<IDepartmentService, DepartmentService>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IUserManagementService, UserManagementService>();
         services.AddScoped<ITicketSlaRepository, TicketSlaRepository>();
         services.AddScoped<ITicketReopenRequestRepository,TicketReopenRequestRepository>();
         services.AddScoped<INotificationRepository, NotificationRepository>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<INotificationRecipientRepository, NotificationRecipientRepository>();
         services.AddScoped<ITicketReopenRequestService, TicketReopenRequestService>();
-
 
         // Dashboard Repository
         services.AddScoped<IDashboardRepository, DashboardRepository>();

@@ -42,6 +42,8 @@ public class AppDbContext
 
     public DbSet<KnowledgeArticleFeedback> KnowledgeArticleFeedbacks
         => Set<KnowledgeArticleFeedback>();
+
+    public DbSet<UserRoleHistory> UserRoleHistories => Set<UserRoleHistory>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
