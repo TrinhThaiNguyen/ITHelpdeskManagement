@@ -153,6 +153,7 @@ public class AuthService : IAuthService
 
         return new AuthResponseDto
         {
+            UserId = user.Id,
             AccessToken = accessToken,
             ExpiresAtUtc = expiresAt,
             Email = user.Email ?? string.Empty,

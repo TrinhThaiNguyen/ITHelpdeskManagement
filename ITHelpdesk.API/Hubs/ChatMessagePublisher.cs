@@ -14,15 +14,31 @@ public class ChatMessagePublisher : IChatMessagePublisher
         _hubContext = hubContext;
     }
 
-    public Task PublishMessageAsync(
+    public async Task PublishMessageAsync(
         ChatMessageResponse message,
+        Guid recipientUserId,
         CancellationToken cancellationToken = default)
     {
-        return _hubContext.Clients
+        // Gửi tin nhắn đến các client đang mở cuộc trò chuyện.
+        await _hubContext.Clients
             .Group(ChatHub.GetConversationGroup(message.ConversationId))
             .SendAsync(
                 "ReceiveMessage",
                 message,
+                cancellationToken);
+
+        // Gửi thông báo riêng đến tất cả kết nối của người nhận.
+        await _hubContext.Clients
+            .Group(ChatHub.GetUserGroup(recipientUserId))
+            .SendAsync(
+                "NewMessageNotification",
+                new
+                {
+                    message.ConversationId,
+                    message.SenderId,
+                    message.SenderName,
+                    message.SentAt
+                },
                 cancellationToken);
     }
 }

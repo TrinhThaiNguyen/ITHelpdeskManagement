@@ -64,6 +64,10 @@ public class AccountController : Controller
                 result.AccessToken);
 
             HttpContext.Session.SetString(
+                "UserId",
+                result.UserId.ToString());
+
+            HttpContext.Session.SetString(
                 "Email",
                 result.Email);
 

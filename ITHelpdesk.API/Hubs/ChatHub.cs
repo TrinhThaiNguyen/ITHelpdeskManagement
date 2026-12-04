@@ -16,6 +16,25 @@ public class ChatHub : Hub
         _chatRepository = chatRepository;
     }
 
+    public override async Task OnConnectedAsync()
+    {
+        var userIdValue = Context.User?.FindFirstValue(
+            ClaimTypes.NameIdentifier)
+            ?? Context.User?.FindFirstValue("sub");
+
+        if (!Guid.TryParse(userIdValue, out var userId))
+        {
+            Context.Abort();
+            return;
+        }
+
+        await Groups.AddToGroupAsync(
+            Context.ConnectionId,
+            GetUserGroup(userId));
+
+        await base.OnConnectedAsync();
+    }
+
     public async Task JoinConversation(Guid conversationId)
     {
         var userIdValue = Context.User?.FindFirstValue(
@@ -70,6 +89,11 @@ public class ChatHub : Hub
         await Groups.RemoveFromGroupAsync(
             Context.ConnectionId,
             GetConversationGroup(conversationId));
+    }
+
+    public static string GetUserGroup(Guid userId)
+    {
+        return $"user:{userId}";
     }
 
     public static string GetConversationGroup(Guid conversationId)

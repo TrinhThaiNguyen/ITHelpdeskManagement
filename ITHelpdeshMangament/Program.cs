@@ -1,4 +1,5 @@
 using ITHelpdeshMangament.Services;
+using ITHelpdeshMangament.Services.Chat;
 using ITHelpdeshMangament.Services.Dashboard;
 using ITHelpdeshMangament.Services.Departments;
 using ITHelpdeshMangament.Services.Employees;
@@ -73,6 +74,12 @@ builder.Services.AddHttpClient<EmployeeApiService>(client =>
 });
 
 builder.Services.AddHttpClient<UserManagementApiService>(client =>
+{
+    client.BaseAddress = apiUri;
+    client.Timeout = TimeSpan.FromSeconds(30);
+});
+
+builder.Services.AddHttpClient<ChatApiService>(client =>
 {
     client.BaseAddress = apiUri;
     client.Timeout = TimeSpan.FromSeconds(30);

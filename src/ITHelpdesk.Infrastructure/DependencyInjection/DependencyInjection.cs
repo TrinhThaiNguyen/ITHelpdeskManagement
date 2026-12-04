@@ -189,6 +189,7 @@ public static class DependencyInjection
         services.AddScoped<ITicketReopenRequestService, TicketReopenRequestService>();
         services.AddScoped<IChatRepository, ChatRepository>();
         services.AddScoped<IChatService, ChatService>();
+        services.AddScoped<IChatDirectoryService, ChatDirectoryService>();
 
         // Dashboard Repository
         services.AddScoped<IDashboardRepository, DashboardRepository>();

@@ -3,6 +3,8 @@ namespace ITHelpdesk.Application.DTOs.Auth;
 
 public class AuthResponseDto
 {
+    public Guid UserId { get; set; }
+
     public string AccessToken { get; set; } = string.Empty;
 
     public DateTime ExpiresAtUtc { get; set; }

@@ -13,10 +13,14 @@ namespace ITHelpdesk.API.Controllers;
 public class ChatController : ControllerBase
 {
     private readonly IChatService _chatService;
+    private readonly IChatDirectoryService _chatDirectoryService;
 
-    public ChatController(IChatService chatService)
+    public ChatController(
+        IChatService chatService,
+        IChatDirectoryService chatDirectoryService)
     {
         _chatService = chatService;
+        _chatDirectoryService = chatDirectoryService;
     }
 
     private Guid CurrentUserId
@@ -29,6 +33,34 @@ public class ChatController : ControllerBase
             return Guid.TryParse(userId, out var id)
                 ? id
                 : Guid.Empty;
+        }
+    }
+
+    // Search users for direct messaging
+    [HttpGet("users")]
+    public async Task<IActionResult> SearchUsers(
+        [FromQuery] string? searchTerm,
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        if (CurrentUserId == Guid.Empty)
+            return Unauthorized();
+
+        try
+        {
+            var result = await _chatDirectoryService.SearchUsersAsync(
+                CurrentUserId,
+                searchTerm,
+                pageNumber,
+                pageSize,
+                cancellationToken);
+
+            return Ok(result);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
         }
     }
 
@@ -84,6 +116,54 @@ public class ChatController : ControllerBase
                 cancellationToken);
 
             return Ok(result);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+
+    // Get total unread messages across all conversations
+    [HttpGet("unread-count")]
+    public async Task<IActionResult> GetUnreadCount(
+        CancellationToken cancellationToken = default)
+    {
+        if (CurrentUserId == Guid.Empty)
+            return Unauthorized();
+
+        try
+        {
+            const int pageSize = 100;
+            var pageNumber = 1;
+            var totalUnreadCount = 0;
+            var totalPages = 1;
+
+            do
+            {
+                var parameters = new ConversationQueryParameters
+                {
+                    PageNumber = pageNumber,
+                    PageSize = pageSize
+                };
+
+                var result = await _chatService.GetConversationsAsync(
+                    CurrentUserId,
+                    parameters,
+                    cancellationToken);
+
+                totalUnreadCount += result.Items.Sum(
+                    conversation => conversation.UnreadCount);
+
+                totalPages = result.TotalPages;
+                pageNumber++;
+            }
+            while (pageNumber <= totalPages);
+
+            return Ok(new
+            {
+                unreadCount = totalUnreadCount
+            });
         }
         catch (ArgumentException ex)
         {
@@ -176,4 +256,5 @@ public class ChatController : ControllerBase
             return NotFound(new { message = ex.Message });
         }
     }
+
 }

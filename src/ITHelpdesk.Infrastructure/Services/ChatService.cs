@@ -467,10 +467,17 @@ public class ChatService : IChatService
         };
 
         // Publish only after the database transaction succeeds.
+        // Determine the recipient.
+        var recipientUserId = conversation.User1Id == currentUserId
+            ? conversation.User2Id
+            : conversation.User1Id;
+
+        // Publish only after the database transaction succeeds.
         try
         {
             await _chatMessagePublisher.PublishMessageAsync(
                 response,
+                recipientUserId,
                 cancellationToken);
         }
         catch (Exception ex)
@@ -483,7 +490,6 @@ public class ChatService : IChatService
                 response.Id,
                 response.ConversationId);
         }
-
         return response;
     }
 

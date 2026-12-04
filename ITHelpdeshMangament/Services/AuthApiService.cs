@@ -37,6 +37,8 @@ public class AuthApiService
 
 public class AuthApiResponse
 {
+    public Guid UserId { get; set; }
+
     public string AccessToken { get; set; } = string.Empty;
 
     public DateTime ExpiresAtUtc { get; set; }
