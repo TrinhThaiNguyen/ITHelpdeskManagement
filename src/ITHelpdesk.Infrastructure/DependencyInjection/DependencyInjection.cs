@@ -115,7 +115,8 @@ public static class DependencyInjection
                     var path = context.HttpContext.Request.Path;
 
                     if (!string.IsNullOrEmpty(accessToken) &&
-                        path.StartsWithSegments("/hubs/notifications"))
+                        (path.StartsWithSegments("/hubs/notifications") ||
+                         path.StartsWithSegments("/hubs/chat")))
                     {
                         context.Token = accessToken;
                     }

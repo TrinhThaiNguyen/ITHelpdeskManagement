@@ -6,6 +6,7 @@ using ITHelpdesk.Application.Interfaces.Services;
 using ITHelpdesk.Domain.Entities.Chat;
 using ITHelpdesk.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace ITHelpdesk.Infrastructure.Services;
 
@@ -14,15 +15,21 @@ public class ChatService : IChatService
     private readonly AppDbContext _context;
     private readonly IChatRepository _chatRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IChatMessagePublisher _chatMessagePublisher;
+    private readonly ILogger<ChatService> _logger;
 
     public ChatService(
         AppDbContext context,
         IChatRepository chatRepository,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IChatMessagePublisher chatMessagePublisher,
+        ILogger<ChatService> logger)
     {
         _context = context;
         _chatRepository = chatRepository;
         _unitOfWork = unitOfWork;
+        _chatMessagePublisher = chatMessagePublisher;
+        _logger = logger;
     }
 
     private async Task<(string Name, string? Email)> GetUserSummaryAsync(
@@ -356,11 +363,48 @@ public class ChatService : IChatService
         };
     }
 
-    public async Task<ChatMessageResponse> SendMessageAsync(
+    public async Task MarkAsReadAsync(
     Guid currentUserId,
     Guid conversationId,
-    CreateMessageRequest request,
     CancellationToken cancellationToken = default)
+    {
+        var conversation =
+            await _chatRepository.GetConversationForUserAsync(
+                conversationId,
+                currentUserId,
+                cancellationToken);
+
+        if (conversation == null)
+        {
+            throw new KeyNotFoundException(
+                "Conversation was not found.");
+        }
+
+        var participant =
+            await _chatRepository.GetParticipantForUpdateAsync(
+                conversationId,
+                currentUserId,
+                cancellationToken);
+
+        if (participant == null)
+        {
+            throw new InvalidOperationException(
+                "Conversation participant was not found.");
+        }
+
+        participant.LastReadAt = DateTime.UtcNow;
+
+        await _chatRepository.UpdateParticipantAsync(
+            participant,
+            cancellationToken);
+    }
+
+
+    public async Task<ChatMessageResponse> SendMessageAsync(
+        Guid currentUserId,
+        Guid conversationId,
+        CreateMessageRequest request,
+        CancellationToken cancellationToken = default)
     {
         var content = request.Content?.Trim();
 
@@ -397,6 +441,7 @@ public class ChatService : IChatService
 
         conversation.LastMessageAt = message.SentAt;
 
+        // Save message and update conversation in one transaction.
         await _unitOfWork.ExecuteInTransactionAsync(
             async ct =>
             {
@@ -409,7 +454,7 @@ public class ChatService : IChatService
             currentUserId,
             cancellationToken);
 
-        return new ChatMessageResponse
+        var response = new ChatMessageResponse
         {
             Id = message.Id,
             ConversationId = message.ConversationId,
@@ -420,41 +465,26 @@ public class ChatService : IChatService
             EditedAt = message.EditedAt,
             IsDeleted = message.IsDeleted
         };
-    }
 
-    public async Task MarkAsReadAsync(
-    Guid currentUserId,
-    Guid conversationId,
-    CancellationToken cancellationToken = default)
-    {
-        var conversation =
-            await _chatRepository.GetConversationForUserAsync(
-                conversationId,
-                currentUserId,
-                cancellationToken);
-
-        if (conversation == null)
+        // Publish only after the database transaction succeeds.
+        try
         {
-            throw new KeyNotFoundException(
-                "Conversation was not found.");
+            await _chatMessagePublisher.PublishMessageAsync(
+                response,
+                cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            // The message is already saved. Do not report it as unsaved
+            // just because SignalR publishing failed.
+            _logger.LogWarning(
+                ex,
+                "Failed to publish chat message {MessageId} for conversation {ConversationId}.",
+                response.Id,
+                response.ConversationId);
         }
 
-        var participant =
-            await _chatRepository.GetParticipantForUpdateAsync(
-                conversationId,
-                currentUserId,
-                cancellationToken);
-
-        if (participant == null)
-        {
-            throw new InvalidOperationException(
-                "Conversation participant was not found.");
-        }
-
-        participant.LastReadAt = DateTime.UtcNow;
-
-        await _chatRepository.UpdateParticipantAsync(
-            participant,
-            cancellationToken);
+        return response;
     }
+
 }
