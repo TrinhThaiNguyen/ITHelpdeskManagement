@@ -1,5 +1,6 @@
 ﻿
 using ITHelpdesk.Domain.Entities;
+using ITHelpdesk.Domain.Entities.Chat;
 using ITHelpdesk.Infrastructure.Identity;
 using ITHelpdesk.Infrastructure.Persistence.Configurations;
 using Microsoft.AspNetCore.Identity;
@@ -44,6 +45,13 @@ public class AppDbContext
         => Set<KnowledgeArticleFeedback>();
 
     public DbSet<UserRoleHistory> UserRoleHistories => Set<UserRoleHistory>();
+
+    public DbSet<Conversation> Conversations => Set<Conversation>();
+
+    public DbSet<ConversationParticipant> ConversationParticipants
+        => Set<ConversationParticipant>();
+
+    public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
