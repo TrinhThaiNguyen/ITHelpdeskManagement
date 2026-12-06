@@ -72,5 +72,7 @@ public interface IChatRepository
         Guid userId,
         CancellationToken cancellationToken = default);
 
-
+    Task<ChatMessage?> GetMessageForUpdateAsync(
+        Guid messageId,
+        CancellationToken cancellationToken = default);
 }

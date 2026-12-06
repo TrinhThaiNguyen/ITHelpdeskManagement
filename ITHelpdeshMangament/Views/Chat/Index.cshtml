@@ -1,4 +1,3 @@
-
 @model ITHelpdeshMangament.Models.Chat.ChatViewModel
 
 @{
@@ -7,191 +6,135 @@
     var selectedConversation = Model.Conversations
         .FirstOrDefault(c => c.Id == Model.SelectedConversationId);
 
-    string GetInitial(string? name)
-    {
-        return string.IsNullOrWhiteSpace(name)
+    string GetInitial(string? name) =>
+        string.IsNullOrWhiteSpace(name)
             ? "?"
             : name.Trim().Substring(0, 1).ToUpperInvariant();
+
+    // Stable avatar colour per person (0 = brand gradient, 1-5 = variants)
+    string AvatarClass(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "av-0";
+
+        var sum = 0;
+        foreach (var ch in name.Trim().ToLowerInvariant()) sum += ch;
+
+        return "av-" + (sum % 6);
+    }
+
+    Microsoft.AspNetCore.Html.IHtmlContent Icon(string name, int size = 20)
+    {
+        var path = name switch
+        {
+            "chat" => "<path d=\"M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8z\"/>",
+            "lock" => "<rect x=\"3\" y=\"11\" width=\"18\" height=\"11\" rx=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/>",
+            "search" => "<circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.35-4.35\"/>",
+            "send" => "<path d=\"m22 2-7 20-4-9-9-4Z\"/><path d=\"M22 2 11 13\"/>",
+            _ => string.Empty
+        };
+
+        return Html.Raw($"<svg width=\"{size}\" height=\"{size}\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\">{path}</svg>");
     }
 }
 
 @section Styles {
-    <link rel="stylesheet"
-          href="~/css/chat.css"
-          asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/chat.css" asp-append-version="true" />
 }
 
-<div class="chat-page container-fluid"
+<div class="chat-page"
      id="chatPage"
      data-load-messages-url="@Url.Action("LoadMessages", "Chat")"
      data-send-message-url="@Url.Action("SendMessageAjax", "Chat")"
+     data-edit-message-url="@Url.Action("EditMessageAjax", "Chat")"
+     data-delete-message-url="@Url.Action("DeleteMessageAjax", "Chat")"
      data-current-user-id="@Model.CurrentUserId"
      data-conversation-id="@Model.SelectedConversationId"
      data-signalr-config-url="@Url.Action("SignalRConfig", "Chat")"
      data-search-url="@Url.Action("SearchUsers", "Chat")"
      data-start-conversation-url="@Url.Action("StartConversation", "Chat")">
 
+    @* Token source for the AJAX calls in chat.js *@
     <form id="chatAntiForgeryForm" hidden>
         @Html.AntiForgeryToken()
     </form>
 
-    <!-- Page Header -->
-
+    <!-- Page header -->
     <div class="chat-page-header">
-
         <div class="chat-page-heading">
-            <div class="chat-heading-icon">
-                <svg viewBox="0 0 24 24"
-                     width="25"
-                     height="25"
-                     fill="none"
-                     stroke="currentColor"
-                     stroke-width="1.8"
-                     stroke-linecap="round"
-                     stroke-linejoin="round">
-                    <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8z" />
-                </svg>
-            </div>
+            <div class="chat-heading-icon">@Icon("chat", 26)</div>
 
             <div>
-                <h2>Direct Messages</h2>
-                <p>
-                    Communicate directly with your colleagues and IT support team.
-                </p>
+                <h1>Direct Messages</h1>
+                <p>Communicate directly with your colleagues and IT support team.</p>
             </div>
         </div>
 
         <div class="chat-header-meta">
             <span class="chat-secure-label">
-                <svg viewBox="0 0 24 24"
-                     width="16"
-                     height="16"
-                     fill="none"
-                     stroke="currentColor"
-                     stroke-width="2"
-                     stroke-linecap="round"
-                     stroke-linejoin="round">
-                    <rect x="3" y="11" width="18" height="11" rx="2" />
-                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                </svg>
+                @Icon("lock", 16)
                 Private messaging
             </span>
         </div>
-
     </div>
 
     @if (TempData["ErrorMessage"] is string errorMessage)
     {
-        <div class="alert alert-danger alert-dismissible fade show chat-alert"
-             role="alert">
-
+        <div class="alert alert-danger alert-dismissible fade show chat-alert" role="alert">
             @errorMessage
-
-            <button type="button"
-                    class="btn-close"
-                    data-bs-dismiss="alert"
-                    aria-label="Close">
-            </button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
     }
 
-    <!-- Chat Workspace -->
-
+    <!-- Chat workspace -->
     <div class="chat-workspace">
 
-        <!-- Conversation Sidebar -->
-
+        <!-- Conversations -->
         <aside class="chat-sidebar">
 
             <div class="chat-sidebar-header">
-
                 <div>
                     <h5>Conversations</h5>
                     <p>Your recent conversations</p>
                 </div>
 
-                <span class="chat-count">
-                    @Model.Conversations.Count
-                </span>
-
+                <span class="chat-count">@Model.Conversations.Count</span>
             </div>
 
-            <!-- User Search -->
-
             <div class="chat-search">
-
-                <label for="userSearchInput">
-                    Find people
-                </label>
+                <label for="userSearchInput">Find people</label>
 
                 <div class="chat-search-input">
-
-                    <svg viewBox="0 0 24 24"
-                         width="19"
-                         height="19"
-                         fill="none"
-                         stroke="currentColor"
-                         stroke-width="2"
-                         stroke-linecap="round"
-                         stroke-linejoin="round"
-                         aria-hidden="true">
-                        <circle cx="11" cy="11" r="8" />
-                        <path d="m21 21-4.35-4.35" />
-                    </svg>
+                    @Icon("search", 18)
 
                     <input type="search"
                            id="userSearchInput"
-                           placeholder="Search name or email..."
+                           placeholder="Search name or email to start a chat..."
                            autocomplete="off"
                            maxlength="100"
                            aria-label="Search colleagues" />
-
                 </div>
 
                 <div id="userSearchResults"
                      class="chat-search-results"
                      aria-live="polite"
-                     hidden>
-                </div>
-
+                     hidden></div>
             </div>
 
-            <!-- Conversation List -->
-
-            <div class="chat-conversation-list"
-                 id="conversationList">
+            <div class="chat-conversation-list" id="conversationList">
 
                 @if (Model.Conversations.Count == 0)
                 {
                     <div class="chat-sidebar-empty">
-
-                        <div class="chat-empty-icon">
-                            <svg viewBox="0 0 24 24"
-                                 width="27"
-                                 height="27"
-                                 fill="none"
-                                 stroke="currentColor"
-                                 stroke-width="1.7"
-                                 stroke-linecap="round"
-                                 stroke-linejoin="round">
-                                <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8z" />
-                            </svg>
-                        </div>
-
+                        <div class="chat-empty-icon">@Icon("chat", 27)</div>
                         <strong>No conversations yet</strong>
-
-                        <p>
-                            Search for a colleague to start a conversation.
-                        </p>
-
+                        <p>Search for a colleague to start a conversation.</p>
                     </div>
                 }
                 else
                 {
                     @foreach (var conversation in Model.Conversations)
                     {
-                        var isSelected =
-                            Model.SelectedConversationId == conversation.Id;
+                        var isSelected = Model.SelectedConversationId == conversation.Id;
 
                         <a asp-controller="Chat"
                            asp-action="Index"
@@ -199,103 +142,64 @@
                            class="chat-conversation @(isSelected ? "active" : "")"
                            aria-current="@(isSelected ? "page" : null)">
 
-                            <div class="chat-avatar">
+                            <div class="chat-avatar @AvatarClass(conversation.OtherUserName)">
                                 @GetInitial(conversation.OtherUserName)
                             </div>
 
                             <div class="chat-conversation-info">
-
                                 <div class="chat-conversation-top">
+                                    <strong>@conversation.OtherUserName</strong>
 
-                                    <strong>
-                                        @conversation.OtherUserName
-                                    </strong>
-                                @if (conversation.LastMessageAt.HasValue)
-                                {
-                                    <time>
-                                        @(conversation.LastMessageAt.Value
-                                            .ToLocalTime()
-                                            .ToString("HH:mm"))
-                                    </time>
-                                }
-
+                                    @if (conversation.LastMessageAt.HasValue)
+                                    {
+                                        <time>@conversation.LastMessageAt.Value.ToLocalTime().ToString("HH:mm")</time>
+                                    }
                                 </div>
 
                                 <div class="chat-conversation-bottom">
-
-                                    <span class="chat-last-message">
-                                        @(string.IsNullOrWhiteSpace(conversation.LastMessage)
-                                            ? "No messages yet"
-                                            : conversation.LastMessage)
-                                    </span>
+                                    <span class="chat-last-message">@(string.IsNullOrWhiteSpace(conversation.LastMessage) ? "No messages yet" : conversation.LastMessage)</span>
 
                                     @if (conversation.UnreadCount > 0)
                                     {
-                                        <span class="chat-unread"
-                                              aria-label="@conversation.UnreadCount unread messages">
-
-                                            @(conversation.UnreadCount > 99
-                                                ? "99+"
-                                                : conversation.UnreadCount)
-
-                                        </span>
+                                        <span class="chat-unread" aria-label="@conversation.UnreadCount unread messages">@(conversation.UnreadCount > 99 ? "99+" : conversation.UnreadCount.ToString())</span>
                                     }
-
                                 </div>
-
                             </div>
-
                         </a>
                     }
                 }
 
             </div>
-
         </aside>
 
-        <!-- Main Conversation Area -->
-
+        <!-- Conversation area -->
         <section class="chat-main">
 
             @if (Model.SelectedConversationId.HasValue)
             {
-                <!-- Selected Conversation Header -->
-
                 <div class="chat-main-header">
-
-                    <div class="chat-avatar chat-avatar-large">
+                    <div class="chat-avatar chat-avatar-large @AvatarClass(selectedConversation?.OtherUserName)">
                         @GetInitial(selectedConversation?.OtherUserName)
                     </div>
 
                     <div class="chat-main-user-info">
-
-                        <h5>
-                            @(selectedConversation?.OtherUserName ?? "Conversation")
-                        </h5>
+                        <h5>@(selectedConversation?.OtherUserName ?? "Conversation")</h5>
 
                         @if (!string.IsNullOrWhiteSpace(selectedConversation?.OtherUserEmail))
                         {
-                            <span class="chat-user-email">
-                                @selectedConversation.OtherUserEmail
-                            </span>
+                            <span class="chat-user-email">@selectedConversation.OtherUserEmail</span>
                         }
                         else
                         {
-                            <span class="chat-user-description">
-                                Direct conversation
-                            </span>
+                            <span class="chat-user-description">Direct conversation</span>
                         }
-
                     </div>
 
                     <div class="chat-main-header-label">
                         <span class="chat-header-dot"></span>
                         Private chat
                     </div>
-
                 </div>
-
-                <!-- Messages -->
 
                 <div class="chat-messages"
                      id="chatMessages"
@@ -306,42 +210,18 @@
                     @if (Model.HasPreviousMessages)
                     {
                         <div class="chat-load-older">
-
-                            <button type="button"
-                                    id="loadOlderMessages"
-                                    class="chat-load-btn">
-
+                            <button type="button" id="loadOlderMessages" class="chat-load-btn">
                                 Load older messages
-
                             </button>
-
                         </div>
                     }
 
                     @if (Model.Messages.Count == 0)
                     {
                         <div class="chat-message-empty">
-
-                            <div class="chat-empty-icon">
-                                <svg viewBox="0 0 24 24"
-                                     width="30"
-                                     height="30"
-                                     fill="none"
-                                     stroke="currentColor"
-                                     stroke-width="1.7"
-                                     stroke-linecap="round"
-                                     stroke-linejoin="round">
-                                    <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8z" />
-                                </svg>
-                            </div>
-
+                            <div class="chat-empty-icon">@Icon("chat", 30)</div>
                             <h5>Start the conversation</h5>
-
-                            <p>
-                                Send your first message to
-                                @(selectedConversation?.OtherUserName ?? "this user").
-                            </p>
-
+                            <p>Send your first message to @(selectedConversation?.OtherUserName ?? "this user").</p>
                         </div>
                     }
                     else
@@ -354,120 +234,89 @@
                                  data-message-id="@message.Id">
 
                                 <div class="chat-message-content">
-
                                     @if (!isMine)
                                     {
-                                        <span class="chat-sender-name">
-                                            @message.SenderName
-                                        </span>
+                                        <span class="chat-sender-name">@message.SenderName</span>
                                     }
 
-                                    <div class="chat-bubble">
-
-                                        @if (message.IsDeleted)
-                                        {
-                                            <em>This message was deleted.</em>
-                                        }
-                                        else
-                                        {
-                                            @message.Content
-                                        }
-
-                                    </div>
-
-                                    <time class="chat-message-time">
-                                        @message.SentAt.ToLocalTime().ToString("HH:mm")
-                                    </time>
-
+                                <div class="chat-bubble">
+                                    @if (message.IsDeleted)
+                                    {
+                                        <em>This message was deleted.</em>
+                                    }
+                                    else
+                                    {
+                                        @message.Content
+                                    }
                                 </div>
 
+                                @if (isMine && !message.IsDeleted)
+                                {
+                                    <div class="chat-message-actions">
+                                        <button type="button"
+                                                class="chat-edit-button"
+                                                data-message-id="@message.Id">
+                                            Edit
+                                        </button>
+
+                                        <button type="button"
+                                                class="chat-delete-button"
+                                                data-message-id="@message.Id">
+                                            Delete
+                                        </button>
+                                    </div>
+                                }
+
+                                @if (message.EditedAt.HasValue && !message.IsDeleted)
+                                {
+                                    <span class="chat-message-edited">Edited</span>
+                                }
+
+                                    <time class="chat-message-time">@message.SentAt.ToLocalTime().ToString("HH:mm")</time>
+                                </div>
                             </div>
                         }
                     }
 
                 </div>
 
-                <!-- Message Composer -->
-
+                <!-- Composer -->
                 <form asp-controller="Chat"
                       asp-action="SendMessage"
                       method="post"
                       class="chat-composer"
                       id="chatMessageForm">
 
-                    @Html.AntiForgeryToken()
-
-                    <input type="hidden"
-                           name="conversationId"
-                           value="@Model.SelectedConversationId" />
+                    <input type="hidden" name="conversationId" value="@Model.SelectedConversationId" />
 
                     <textarea name="content"
                               id="chatMessageInput"
-                              placeholder="Write a message..."
+                              placeholder="Write a message... (Enter to send, Shift+Enter for a new line)"
                               maxlength="4000"
                               rows="1"
                               required
                               aria-label="Message content"></textarea>
 
-                    <button type="submit"
-                            id="sendMessageButton"
-                            class="chat-send-button">
-
+                    <button type="submit" id="sendMessageButton" class="chat-send-button">
                         <span>Send</span>
-
-                        <svg viewBox="0 0 24 24"
-                             width="18"
-                             height="18"
-                             fill="none"
-                             stroke="currentColor"
-                             stroke-width="2"
-                             stroke-linecap="round"
-                             stroke-linejoin="round">
-                            <path d="m22 2-7 20-4-9-9-4Z" />
-                            <path d="M22 2 11 13" />
-                        </svg>
-
+                        @Icon("send", 18)
                     </button>
-
                 </form>
             }
             else
             {
-                <!-- No Conversation Selected -->
-
                 <div class="chat-welcome">
-
-                    <div class="chat-welcome-icon">
-                        <svg viewBox="0 0 24 24"
-                             width="42"
-                             height="42"
-                             fill="none"
-                             stroke="currentColor"
-                             stroke-width="1.5"
-                             stroke-linecap="round"
-                             stroke-linejoin="round">
-                            <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8z" />
-                        </svg>
-                    </div>
+                    <div class="chat-welcome-icon">@Icon("chat", 42)</div>
 
                     <h4>Your messages</h4>
+                    <p>Select a conversation or search for a colleague to start chatting.</p>
 
-                    <p>
-                        Select a conversation or search for a colleague
-                        to start chatting.
-                    </p>
-
-                    <span class="chat-welcome-hint">
-                        Your conversations will appear here.
-                    </span>
-
+                    <span class="chat-welcome-hint">Your conversations will appear here.</span>
                 </div>
             }
 
         </section>
-
     </div>
-
 </div>
 
 @section Scripts {

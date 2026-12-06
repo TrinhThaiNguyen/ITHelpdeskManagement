@@ -311,7 +311,7 @@ public class ChatController : Controller
 
         try
         {
-            await _chatApiService.SendMessageAsync(
+            var sentMessage = await _chatApiService.SendMessageAsync(
                 conversationId,
                 new CreateMessageRequest
                 {
@@ -319,7 +319,11 @@ public class ChatController : Controller
                 },
                 cancellationToken);
 
-            return Ok(new { success = true });
+            return Ok(new
+            {
+                success = true,
+                message = sentMessage
+            });
         }
         catch (UnauthorizedAccessException)
         {
@@ -331,6 +335,125 @@ public class ChatController : Controller
             return StatusCode(
                 StatusCodes.Status503ServiceUnavailable,
                 new { message = "Unable to send message." });
+        }
+        catch (TaskCanceledException)
+        {
+            return StatusCode(
+                StatusCodes.Status504GatewayTimeout,
+                new { message = "The request timed out." });
+        }
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> EditMessageAjax(
+    Guid messageId,
+    string content,
+    CancellationToken cancellationToken = default)
+    {
+        if (!IsChatAuthorized())
+            return Unauthorized(new { message = "Session expired." });
+
+        if (messageId == Guid.Empty)
+            return BadRequest(new { message = "Invalid message." });
+
+        if (string.IsNullOrWhiteSpace(content) ||
+            content.Trim().Length > 4000)
+        {
+            return BadRequest(new
+            {
+                message = "Message must contain between 1 and 4000 characters."
+            });
+        }
+
+        try
+        {
+            var updatedMessage = await _chatApiService.UpdateMessageAsync(
+                messageId,
+                new CreateMessageRequest
+                {
+                    Content = content.Trim()
+                },
+                cancellationToken);
+
+            if (updatedMessage == null)
+            {
+                return StatusCode(
+                    StatusCodes.Status502BadGateway,
+                    new { message = "Unable to update message." });
+            }
+
+            return Ok(new
+            {
+                success = true,
+                message = updatedMessage
+            });
+        }
+        catch (UnauthorizedAccessException)
+        {
+            HttpContext.Session.Clear();
+            return Unauthorized(new { message = "Session expired." });
+        }
+        catch (HttpRequestException ex)
+        {
+            if (ex.StatusCode == System.Net.HttpStatusCode.BadRequest)
+                return BadRequest(new { message = "Invalid message content." });
+
+            if (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+                return NotFound(new { message = "Message not found." });
+
+            return StatusCode(
+                StatusCodes.Status503ServiceUnavailable,
+                new { message = "Unable to update message." });
+        }
+        catch (TaskCanceledException)
+        {
+            return StatusCode(
+                StatusCodes.Status504GatewayTimeout,
+                new { message = "The request timed out." });
+        }
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteMessageAjax(
+    Guid messageId,
+    CancellationToken cancellationToken = default)
+    {
+        if (!IsChatAuthorized())
+            return Unauthorized(new { message = "Session expired." });
+
+        if (messageId == Guid.Empty)
+            return BadRequest(new { message = "Invalid message." });
+
+        try
+        {
+            await _chatApiService.DeleteMessageAsync(
+                messageId,
+                cancellationToken);
+
+            return Ok(new
+            {
+                success = true,
+                messageId
+            });
+        }
+        catch (UnauthorizedAccessException)
+        {
+            HttpContext.Session.Clear();
+            return Unauthorized(new { message = "Session expired." });
+        }
+        catch (HttpRequestException ex)
+        {
+            if (ex.StatusCode == System.Net.HttpStatusCode.BadRequest)
+                return BadRequest(new { message = "Message cannot be deleted." });
+
+            if (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+                return NotFound(new { message = "Message not found." });
+
+            return StatusCode(
+                StatusCodes.Status503ServiceUnavailable,
+                new { message = "Unable to delete message." });
         }
         catch (TaskCanceledException)
         {

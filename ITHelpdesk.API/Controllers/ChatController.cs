@@ -257,4 +257,73 @@ public class ChatController : ControllerBase
         }
     }
 
+    // Edit my own message
+    [HttpPut("messages/{messageId:guid}")]
+    public async Task<IActionResult> UpdateMessage(
+        Guid messageId,
+        [FromBody] CreateMessageRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (CurrentUserId == Guid.Empty)
+            return Unauthorized();
+
+        try
+        {
+            var result = await _chatService.UpdateMessageAsync(
+                CurrentUserId,
+                messageId,
+                request,
+                cancellationToken);
+
+            return Ok(result);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                new { message = ex.Message });
+        }
+    }
+
+    // Delete my own message
+    [HttpDelete("messages/{messageId:guid}")]
+    public async Task<IActionResult> DeleteMessage(
+        Guid messageId,
+        CancellationToken cancellationToken)
+    {
+        if (CurrentUserId == Guid.Empty)
+            return Unauthorized();
+
+        try
+        {
+            await _chatService.DeleteMessageAsync(
+                CurrentUserId,
+                messageId,
+                cancellationToken);
+
+            return NoContent();
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                new { message = ex.Message });
+        }
+    }
 }

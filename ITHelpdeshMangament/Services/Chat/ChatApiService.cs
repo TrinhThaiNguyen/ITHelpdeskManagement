@@ -210,4 +210,32 @@ public class ChatApiService
             cancellationToken) ?? new();
     }
 
+    public async Task<ChatMessageDto?> UpdateMessageAsync(
+    Guid messageId,
+    CreateMessageRequest message,
+    CancellationToken cancellationToken = default)
+    {
+        var url = $"api/chat/messages/{messageId}";
+
+        var request = CreateRequest(HttpMethod.Put, url);
+
+        request.Content = JsonContent.Create(message);
+
+        return await SendAsync<ChatMessageDto>(
+            request,
+            cancellationToken);
+    }
+
+    public Task DeleteMessageAsync(
+    Guid messageId,
+    CancellationToken cancellationToken = default)
+    {
+        var url = $"api/chat/messages/{messageId}";
+
+        var request = CreateRequest(HttpMethod.Delete, url);
+
+        return SendNoContentAsync(
+            request,
+            cancellationToken);
+    }
 }

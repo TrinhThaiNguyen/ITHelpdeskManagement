@@ -9,4 +9,13 @@ public interface IChatMessagePublisher
         ChatMessageResponse message,
         Guid recipientUserId,
         CancellationToken cancellationToken = default);
+
+    Task PublishMessageUpdatedAsync(
+        ChatMessageResponse message,
+        CancellationToken cancellationToken = default);
+
+    Task PublishMessageDeletedAsync(
+        Guid conversationId,
+        Guid messageId,
+        CancellationToken cancellationToken = default);
 }

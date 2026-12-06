@@ -41,4 +41,33 @@ public class ChatMessagePublisher : IChatMessagePublisher
                 },
                 cancellationToken);
     }
+
+    public async Task PublishMessageUpdatedAsync(
+        ChatMessageResponse message,
+        CancellationToken cancellationToken = default)
+    {
+        await _hubContext.Clients
+            .Group(ChatHub.GetConversationGroup(message.ConversationId))
+            .SendAsync(
+                "MessageUpdated",
+                message,
+                cancellationToken);
+    }
+
+    public async Task PublishMessageDeletedAsync(
+        Guid conversationId,
+        Guid messageId,
+        CancellationToken cancellationToken = default)
+    {
+        await _hubContext.Clients
+            .Group(ChatHub.GetConversationGroup(conversationId))
+            .SendAsync(
+                "MessageDeleted",
+                new
+                {
+                    MessageId = messageId,
+                    ConversationId = conversationId
+                },
+                cancellationToken);
+    }
 }

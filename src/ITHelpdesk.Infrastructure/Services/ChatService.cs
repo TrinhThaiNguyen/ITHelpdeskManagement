@@ -493,4 +493,152 @@ public class ChatService : IChatService
         return response;
     }
 
+
+    public async Task<ChatMessageResponse> UpdateMessageAsync(
+        Guid currentUserId,
+        Guid messageId,
+        CreateMessageRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var content = request.Content?.Trim();
+
+        if (string.IsNullOrWhiteSpace(content))
+        {
+            throw new ArgumentException(
+                "Message content cannot be empty.");
+        }
+
+        if (content.Length > 4000)
+        {
+            throw new ArgumentException(
+                "Message content cannot exceed 4000 characters.");
+        }
+
+        var message = await _chatRepository.GetMessageForUpdateAsync(
+            messageId,
+            cancellationToken);
+
+        if (message == null)
+        {
+            throw new KeyNotFoundException("Message not found.");
+        }
+
+        if (message.SenderId != currentUserId)
+        {
+            throw new UnauthorizedAccessException(
+                "You can only edit your own messages.");
+        }
+
+        if (message.IsDeleted)
+        {
+            throw new ArgumentException(
+                "Deleted messages cannot be edited.");
+        }
+
+        var conversation =
+            await _chatRepository.GetConversationForUserForUpdateAsync(
+                message.ConversationId,
+                currentUserId,
+                cancellationToken);
+
+        if (conversation == null)
+        {
+            throw new KeyNotFoundException("Conversation not found.");
+        }
+
+        message.Content = content;
+        message.EditedAt = DateTime.UtcNow;
+
+        await _chatRepository.SaveChangesAsync(cancellationToken);
+
+        var sender = await GetUserSummaryAsync(
+            currentUserId,
+            cancellationToken);
+
+        var response = new ChatMessageResponse
+        {
+            Id = message.Id,
+            ConversationId = message.ConversationId,
+            SenderId = message.SenderId,
+            SenderName = sender.Name,
+            Content = message.Content,
+            SentAt = message.SentAt,
+            EditedAt = message.EditedAt,
+            IsDeleted = false
+        };
+
+        try
+        {
+            await _chatMessagePublisher.PublishMessageUpdatedAsync(
+                response,
+                cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Failed to publish updated chat message {MessageId}",
+                message.Id);
+        }
+
+        return response;
+    }
+
+    public async Task DeleteMessageAsync(
+        Guid currentUserId,
+        Guid messageId,
+        CancellationToken cancellationToken = default)
+    {
+        var message = await _chatRepository.GetMessageForUpdateAsync(
+            messageId,
+            cancellationToken);
+
+        if (message == null)
+        {
+            throw new KeyNotFoundException("Message not found.");
+        }
+
+        if (message.SenderId != currentUserId)
+        {
+            throw new UnauthorizedAccessException(
+                "You can only delete your own messages.");
+        }
+
+        if (message.IsDeleted)
+        {
+            throw new ArgumentException(
+                "Message has already been deleted.");
+        }
+
+        var conversation =
+            await _chatRepository.GetConversationForUserForUpdateAsync(
+                message.ConversationId,
+                currentUserId,
+                cancellationToken);
+
+        if (conversation == null)
+        {
+            throw new KeyNotFoundException("Conversation not found.");
+        }
+
+        message.IsDeleted = true;
+        message.Content = string.Empty;
+
+        await _chatRepository.SaveChangesAsync(cancellationToken);
+
+        try
+        {
+            await _chatMessagePublisher.PublishMessageDeletedAsync(
+                message.ConversationId,
+                message.Id,
+                cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Failed to publish deleted chat message {MessageId}",
+                message.Id);
+        }
+    }
 }

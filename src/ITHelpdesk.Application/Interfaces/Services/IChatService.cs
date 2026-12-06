@@ -33,4 +33,15 @@ public interface IChatService
         Guid currentUserId,
         Guid conversationId,
         CancellationToken cancellationToken = default);
+
+    Task<ChatMessageResponse> UpdateMessageAsync(
+        Guid currentUserId,
+        Guid messageId,
+        CreateMessageRequest request,
+    CancellationToken cancellationToken = default);
+
+    Task DeleteMessageAsync(
+        Guid currentUserId,
+        Guid messageId,
+        CancellationToken cancellationToken = default);
 }

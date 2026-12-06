@@ -124,6 +124,17 @@ public class ChatRepository : IChatRepository
             .ToListAsync(cancellationToken);
     }
 
+
+    public Task<ChatMessage?> GetMessageForUpdateAsync(
+        Guid messageId,
+        CancellationToken cancellationToken = default)
+    {
+        return _context.ChatMessages
+            .FirstOrDefaultAsync(
+                m => m.Id == messageId,
+                cancellationToken);
+    }
+
     public Task<int> CountMessagesAsync(
         Guid conversationId,
         CancellationToken cancellationToken = default)
