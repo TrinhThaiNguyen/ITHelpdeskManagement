@@ -309,6 +309,27 @@ public class ChatService : IChatService
             pageSize,
             cancellationToken);
 
+        // Only load delivery/read receipts for messages sent by current user.
+        var myMessageIds = messages
+            .Where(m => m.SenderId == currentUserId)
+            .Select(m => m.Id)
+            .ToList();
+
+        var recipientUserId = conversation.User1Id == currentUserId
+            ? conversation.User2Id
+            : conversation.User1Id;
+
+        var receiptByMessageId = myMessageIds.Count == 0
+            ? new Dictionary<Guid, ChatMessageReceipt>()
+            : await _context.ChatMessageReceipts
+                .AsNoTracking()
+                .Where(r =>
+                    myMessageIds.Contains(r.MessageId) &&
+                    r.UserId == recipientUserId)
+                .ToDictionaryAsync(
+                    r => r.MessageId,
+                    cancellationToken);
+
         var totalCount = await _chatRepository.CountMessagesAsync(
             conversationId,
             cancellationToken);
@@ -349,6 +370,11 @@ public class ChatService : IChatService
                     "Unknown"),
                 Content = m.IsDeleted ? string.Empty : m.Content,
                 SentAt = m.SentAt,
+                DeliveredAt = receiptByMessageId
+                    .GetValueOrDefault(m.Id)?.DeliveredAt,
+
+                ReadAt = receiptByMessageId
+                    .GetValueOrDefault(m.Id)?.ReadAt,
                 EditedAt = m.EditedAt,
                 IsDeleted = m.IsDeleted
             })
@@ -359,14 +385,17 @@ public class ChatService : IChatService
             Items = items,
             PageNumber = pageNumber,
             PageSize = pageSize,
-            TotalCount = totalCount
+            TotalCount = totalCount,
+
         };
+
+
     }
 
     public async Task MarkAsReadAsync(
-    Guid currentUserId,
-    Guid conversationId,
-    CancellationToken cancellationToken = default)
+     Guid currentUserId,
+     Guid conversationId,
+     CancellationToken cancellationToken = default)
     {
         var conversation =
             await _chatRepository.GetConversationForUserAsync(
@@ -392,13 +421,100 @@ public class ChatService : IChatService
                 "Conversation participant was not found.");
         }
 
-        participant.LastReadAt = DateTime.UtcNow;
+        // Load unread messages sent by the other participant.
+        var unreadReceipts = await _context.ChatMessageReceipts
+            .Include(r => r.Message)
+            .Where(r =>
+                r.UserId == currentUserId &&
+                r.Message.ConversationId == conversationId &&
+                r.Message.SenderId != currentUserId &&
+                r.ReadAt == null)
+            .ToListAsync(cancellationToken);
 
+        var readAt = DateTime.UtcNow;
+
+        // Update per-message read receipts.
+        foreach (var receipt in unreadReceipts)
+        {
+            receipt.ReadAt = readAt;
+        }
+
+        // Update conversation-level read timestamp.
+        participant.LastReadAt = readAt;
+
+        // Save participant and receipts together.
         await _chatRepository.UpdateParticipantAsync(
             participant,
             cancellationToken);
+
+        // Notify each sender after the changes are persisted.
+        foreach (var receipt in unreadReceipts)
+        {
+            try
+            {
+                await _chatMessagePublisher.PublishMessageSeenAsync(
+                    receipt.Message.SenderId,
+                    conversationId,
+                    receipt.MessageId,
+                    readAt,
+                    cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "Failed to publish read receipt for message {MessageId}.",
+                    receipt.MessageId);
+            }
+        }
     }
 
+    public async Task MarkAsDeliveredAsync(
+        Guid currentUserId,
+        Guid messageId,
+        CancellationToken cancellationToken = default)
+    {
+        var receipt = await _context.ChatMessageReceipts
+            .Include(x => x.Message)
+            .FirstOrDefaultAsync(
+                x => x.MessageId == messageId
+                    && x.UserId == currentUserId,
+                cancellationToken);
+
+        if (receipt == null)
+        {
+            throw new KeyNotFoundException(
+                "Message receipt was not found.");
+        }
+
+        // Do not overwrite an existing delivery timestamp.
+        if (receipt.DeliveredAt.HasValue)
+        {
+            return;
+        }
+
+        receipt.DeliveredAt = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        // Notify the sender after the receipt is saved.
+        try
+        {
+            await _chatMessagePublisher.PublishMessageDeliveredAsync(
+                receipt.Message.SenderId,
+                receipt.Message.ConversationId,
+                receipt.MessageId,
+                receipt.DeliveredAt.Value,
+                cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Failed to publish delivery receipt for message {MessageId}.",
+                receipt.MessageId);
+        }
+    }
 
     public async Task<ChatMessageResponse> SendMessageAsync(
         Guid currentUserId,
@@ -439,6 +555,16 @@ public class ChatService : IChatService
             SentAt = DateTime.UtcNow
         };
 
+        var recipientUserId = conversation.User1Id == currentUserId
+            ? conversation.User2Id
+            : conversation.User1Id;
+
+        var receipt = new ChatMessageReceipt
+        {
+            MessageId = message.Id,
+            UserId = recipientUserId
+        };
+
         conversation.LastMessageAt = message.SentAt;
 
         // Save message and update conversation in one transaction.
@@ -446,6 +572,9 @@ public class ChatService : IChatService
             async ct =>
             {
                 await _chatRepository.AddMessageAsync(message, ct);
+
+                _context.ChatMessageReceipts.Add(receipt);
+
                 await _chatRepository.SaveChangesAsync(ct);
             },
             cancellationToken);
@@ -465,12 +594,6 @@ public class ChatService : IChatService
             EditedAt = message.EditedAt,
             IsDeleted = message.IsDeleted
         };
-
-        // Publish only after the database transaction succeeds.
-        // Determine the recipient.
-        var recipientUserId = conversation.User1Id == currentUserId
-            ? conversation.User2Id
-            : conversation.User1Id;
 
         // Publish only after the database transaction succeeds.
         try

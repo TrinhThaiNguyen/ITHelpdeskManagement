@@ -17,4 +17,8 @@ public class ChatMessageResponse
     public DateTime? EditedAt { get; set; }
 
     public bool IsDeleted { get; set; }
+
+    public DateTime? DeliveredAt { get; set; }
+
+    public DateTime? ReadAt { get; set; }
 }

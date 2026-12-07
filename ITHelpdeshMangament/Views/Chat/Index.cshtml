@@ -287,6 +287,20 @@
                                 }
 
                                     <time class="chat-message-time">@message.SentAt.ToLocalTime().ToString("HH:mm")</time>
+
+                                    @if (isMine && !message.IsDeleted)
+                                    {
+                                        var statusText = message.ReadAt.HasValue
+                                            ? "Seen"
+                                            : message.DeliveredAt.HasValue
+                                                ? "Delivered"
+                                                : "Sent";
+
+                                        <span class="chat-message-status"
+                                              data-message-status="@message.Id">
+                                            @statusText
+                                        </span>
+                                    }
                                 </div>
                             </div>
                         }

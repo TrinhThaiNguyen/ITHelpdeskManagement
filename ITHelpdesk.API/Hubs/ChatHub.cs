@@ -1,6 +1,7 @@
 ﻿
 using ITHelpdesk.API.Services;
 using ITHelpdesk.Application.Interfaces.Repositories;
+using ITHelpdesk.Application.Interfaces.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using System.Security.Claims;
@@ -13,15 +14,18 @@ public class ChatHub : Hub
     private readonly IChatRepository _chatRepository;
     private readonly ChatPresenceTracker _presenceTracker;
     private readonly IHubContext<ChatHub> _hubContext;
+    private readonly IChatService _chatService;
 
     public ChatHub(
         IChatRepository chatRepository,
         ChatPresenceTracker presenceTracker,
-        IHubContext<ChatHub> hubContext)
+        IHubContext<ChatHub> hubContext,
+        IChatService chatService)
     {
         _chatRepository = chatRepository;
         _presenceTracker = presenceTracker;
         _hubContext = hubContext;
+        _chatService = chatService;
     }
 
     public override async Task OnConnectedAsync()
@@ -122,6 +126,52 @@ public class ChatHub : Hub
         return _presenceTracker.GetOnlineUsers();
     }
 
+    public async Task AcknowledgeMessageDelivered(Guid messageId)
+    {
+        if (!TryGetUserId(out var userId))
+        {
+            throw new HubException("Invalid user identity.");
+        }
+
+        try
+        {
+            await _chatService.MarkAsDeliveredAsync(
+                userId,
+                messageId,
+                Context.ConnectionAborted);
+        }
+        catch (KeyNotFoundException)
+        {
+            throw new HubException(
+                "Message receipt not found or access denied.");
+        }
+    }
+
+    public async Task AcknowledgeConversationRead(Guid conversationId)
+    {
+        if (!TryGetUserId(out var userId))
+        {
+            throw new HubException("Invalid user identity.");
+        }
+
+        try
+        {
+            await _chatService.MarkAsReadAsync(
+                userId,
+                conversationId,
+                Context.ConnectionAborted);
+        }
+        catch (KeyNotFoundException)
+        {
+            throw new HubException(
+                "Conversation not found or access denied.");
+        }
+        catch (InvalidOperationException)
+        {
+            throw new HubException(
+                "Conversation participant was not found.");
+        }
+    }
 
     public async Task StartTyping(Guid conversationId)
     {

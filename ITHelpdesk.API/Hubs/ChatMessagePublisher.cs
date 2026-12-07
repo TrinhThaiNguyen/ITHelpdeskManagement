@@ -70,4 +70,44 @@ public class ChatMessagePublisher : IChatMessagePublisher
                 },
                 cancellationToken);
     }
+
+    public async Task PublishMessageDeliveredAsync(
+        Guid senderUserId,
+        Guid conversationId,
+        Guid messageId,
+        DateTime deliveredAt,
+        CancellationToken cancellationToken = default)
+    {
+        await _hubContext.Clients
+            .Group(ChatHub.GetUserGroup(senderUserId))
+            .SendAsync(
+                "MessageDelivered",
+                new
+                {
+                    MessageId = messageId,
+                    ConversationId = conversationId,
+                    DeliveredAt = deliveredAt
+                },
+                cancellationToken);
+    }
+
+    public async Task PublishMessageSeenAsync(
+        Guid senderUserId,
+        Guid conversationId,
+        Guid messageId,
+        DateTime readAt,
+        CancellationToken cancellationToken = default)
+    {
+        await _hubContext.Clients
+            .Group(ChatHub.GetUserGroup(senderUserId))
+            .SendAsync(
+                "MessageSeen",
+                new
+                {
+                    MessageId = messageId,
+                    ConversationId = conversationId,
+                    ReadAt = readAt
+                },
+                cancellationToken);
+    }
 }

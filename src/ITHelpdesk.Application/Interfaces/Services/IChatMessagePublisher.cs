@@ -18,4 +18,18 @@ public interface IChatMessagePublisher
         Guid conversationId,
         Guid messageId,
         CancellationToken cancellationToken = default);
+
+    Task PublishMessageDeliveredAsync(
+        Guid senderUserId,
+        Guid conversationId,
+        Guid messageId,
+        DateTime deliveredAt,
+        CancellationToken cancellationToken = default);
+
+    Task PublishMessageSeenAsync(
+    Guid senderUserId,
+    Guid conversationId,
+    Guid messageId,
+    DateTime readAt,
+    CancellationToken cancellationToken = default);
 }

@@ -297,6 +297,32 @@
         time.className = "chat-message-time";
         time.textContent = formatTime(sentAt);
 
+        if (isMine && !isDeleted) {
+            const deliveredAt = getValue(
+                message,
+                "deliveredAt",
+                "DeliveredAt"
+            );
+
+            const readAt = getValue(
+                message,
+                "readAt",
+                "ReadAt"
+            );
+
+            const status = document.createElement("span");
+            status.className = "chat-message-status";
+            status.dataset.messageStatus = id;
+
+            status.textContent = readAt
+                ? "Seen"
+                : deliveredAt
+                    ? "Delivered"
+                    : "Sent";
+
+            wrapper.appendChild(status);
+        }
+
         wrapper.appendChild(bubble);
 
         if (isMine && !isDeleted) {
@@ -366,6 +392,78 @@
         return Array.from(
             messagesContainer.querySelectorAll(".chat-message-row")
         ).find(row => row.dataset.messageId === String(messageId));
+    }
+
+    function handleMessageDelivered(payload) {
+        if (!payload) return;
+
+        const messageId = getValue(
+            payload,
+            "messageId",
+            "MessageId"
+        );
+
+        const incomingConversationId = getValue(
+            payload,
+            "conversationId",
+            "ConversationId"
+        );
+
+        if (!messageId || !incomingConversationId) return;
+
+        if (
+            !conversationId ||
+            incomingConversationId.toLowerCase() !==
+            conversationId.toLowerCase()
+        ) {
+            return;
+        }
+
+        const row = getMessageRow(messageId);
+
+        if (!row || !row.classList.contains("mine")) return;
+
+        const status = row.querySelector("[data-message-status]");
+
+        if (status && status.textContent !== "Seen") {
+            status.textContent = "Delivered";
+        }
+    }
+
+    function handleMessageSeen(payload) {
+        if (!payload) return;
+
+        const messageId = getValue(
+            payload,
+            "messageId",
+            "MessageId"
+        );
+
+        const incomingConversationId = getValue(
+            payload,
+            "conversationId",
+            "ConversationId"
+        );
+
+        if (!messageId || !incomingConversationId) return;
+
+        if (
+            !conversationId ||
+            incomingConversationId.toLowerCase() !==
+            conversationId.toLowerCase()
+        ) {
+            return;
+        }
+
+        const row = getMessageRow(messageId);
+
+        if (!row || !row.classList.contains("mine")) return;
+
+        const status = row.querySelector("[data-message-status]");
+
+        if (status) {
+            status.textContent = "Seen";
+        }
     }
 
     function updateMessageInDom(message) {
@@ -756,6 +854,7 @@
         badge.textContent = nextCount > 99 ? "99+" : String(nextCount);
     }
 
+
     async function handleReceiveMessage(message) {
         if (!message) return;
 
@@ -767,6 +866,32 @@
 
         if (!incomingConversationId) return;
 
+        const incomingSenderId = (
+            getValue(message, "senderId", "SenderId") || ""
+        ).toLowerCase();
+
+        const messageId = getValue(message, "id", "Id");
+
+        // Only acknowledge messages sent by another user.
+        if (
+            incomingSenderId &&
+            incomingSenderId !== currentUserId &&
+            messageId &&
+            connection?.state === signalR.HubConnectionState.Connected
+        ) {
+            try {
+                await connection.invoke(
+                    "AcknowledgeMessageDelivered",
+                    messageId
+                );
+            } catch (error) {
+                console.error(
+                    "Unable to acknowledge message delivery:",
+                    error
+                );
+            }
+        }
+
         if (
             conversationId &&
             incomingConversationId.toLowerCase() ===
@@ -776,12 +901,10 @@
             updateConversationPreview(message);
             moveConversationToTop(incomingConversationId);
 
-            // The other person just sent a message, so they are no longer typing
-            const incomingSenderId = (
-                getValue(message, "senderId", "SenderId") || ""
-            ).toLowerCase();
-
-            if (incomingSenderId && incomingSenderId !== currentUserId) {
+            if (
+                incomingSenderId &&
+                incomingSenderId !== currentUserId
+            ) {
                 clearTimeout(remoteTypingTimeout);
                 hideTypingIndicator();
             }
@@ -791,6 +914,7 @@
             moveConversationToTop(incomingConversationId);
         }
     }
+
 
     async function connectSignalR() {
         if (!signalRConfigUrl) return;
@@ -833,6 +957,8 @@
             connection.on("UserStoppedTyping", handleUserStoppedTyping);
 
             connection.on("ReceiveMessage", handleReceiveMessage);
+            connection.on("MessageDelivered", handleMessageDelivered);
+            connection.on("MessageSeen", handleMessageSeen);
 
             connection.on("MessageUpdated", message => {
                 if (!message) return;
@@ -844,11 +970,12 @@
                 );
 
                 if (
+                    conversationId &&
                     incomingConversationId &&
                     incomingConversationId.toLowerCase() ===
-                    (conversationId || "").toLowerCase()
+                    conversationId.toLowerCase()
                 ) {
-                    updateMessageInDom(message);
+                    appendMessage(message);
                     updateConversationPreview(message);
                 }
             });
@@ -896,6 +1023,30 @@
                     "JoinConversation",
                     conversationId
                 );
+
+                await acknowledgeConversationRead();
+            }
+
+            async function acknowledgeConversationRead() {
+                if (
+                    !conversationId ||
+                    !connection ||
+                    connection.state !== signalR.HubConnectionState.Connected
+                ) {
+                    return;
+                }
+
+                try {
+                    await connection.invoke(
+                        "AcknowledgeConversationRead",
+                        conversationId
+                    );
+                } catch (error) {
+                    console.error(
+                        "Unable to acknowledge conversation read:",
+                        error
+                    );
+                }
             }
 
             connection.onreconnected(async () => {

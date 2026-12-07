@@ -29,6 +29,11 @@ public interface IChatService
         CreateMessageRequest request,
         CancellationToken cancellationToken = default);
 
+    Task MarkAsDeliveredAsync(
+        Guid currentUserId,
+        Guid messageId,
+        CancellationToken cancellationToken = default);
+
     Task MarkAsReadAsync(
         Guid currentUserId,
         Guid conversationId,

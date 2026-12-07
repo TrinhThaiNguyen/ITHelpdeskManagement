@@ -52,6 +52,10 @@ public class AppDbContext
         => Set<ConversationParticipant>();
 
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
+
+    public DbSet<ChatMessageReceipt> ChatMessageReceipts
+    => Set<ChatMessageReceipt>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
