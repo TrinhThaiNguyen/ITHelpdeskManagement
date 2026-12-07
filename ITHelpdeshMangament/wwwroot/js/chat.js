@@ -33,6 +33,122 @@
     let connection = null;
     let searchTimeout = null;
     let isLoadingOlder = false;
+    let typingTimeout = null;
+    let isTyping = false;
+    let remoteTypingTimeout = null;
+
+
+    function showTypingIndicator() {
+        const indicator = document.getElementById("chatTypingIndicator");
+
+        if (!indicator) return;
+
+        indicator.hidden = false;
+    }
+
+    function hideTypingIndicator() {
+        const indicator = document.getElementById("chatTypingIndicator");
+
+        if (!indicator) return;
+
+        indicator.hidden = true;
+    }
+
+    function handleUserTyping(payload) {
+        if (!payload) return;
+
+        const incomingConversationId = getValue(
+            payload,
+            "conversationId",
+            "ConversationId"
+        );
+
+        const senderId = (
+            getValue(payload, "userId", "UserId") || ""
+        ).toLowerCase();
+
+        if (
+            !incomingConversationId ||
+            incomingConversationId.toLowerCase() !==
+            (conversationId || "").toLowerCase()
+        ) {
+            return;
+        }
+
+        if (!senderId || senderId === currentUserId) return;
+
+        showTypingIndicator();
+
+        clearTimeout(remoteTypingTimeout);
+
+        remoteTypingTimeout = setTimeout(() => {
+            hideTypingIndicator();
+        }, 5000);
+    }
+
+    function handleUserStoppedTyping(payload) {
+        if (!payload) return;
+
+        const incomingConversationId = getValue(
+            payload,
+            "conversationId",
+            "ConversationId"
+        );
+
+        const senderId = (
+            getValue(payload, "userId", "UserId") || ""
+        ).toLowerCase();
+
+        if (
+            !incomingConversationId ||
+            incomingConversationId.toLowerCase() !==
+            (conversationId || "").toLowerCase()
+        ) {
+            return;
+        }
+
+        if (!senderId || senderId === currentUserId) return;
+
+        clearTimeout(remoteTypingTimeout);
+        hideTypingIndicator();
+    }
+
+    async function startTyping() {
+        if (!connection || !conversationId || isTyping) return;
+
+        if (connection.state !== signalR.HubConnectionState.Connected) {
+            return;
+        }
+
+        isTyping = true;
+
+        try {
+            await connection.invoke("StartTyping", conversationId);
+        } catch (error) {
+            isTyping = false;
+            console.error("Unable to send typing event:", error);
+        }
+    }
+
+    async function stopTyping() {
+
+        if (!isTyping) return;
+
+        isTyping = false;
+
+        if (
+            !connection ||
+            connection.state !== signalR.HubConnectionState.Connected
+        ) {
+            return;
+        }
+
+        try {
+            await connection.invoke("StopTyping", conversationId);
+        } catch (error) {
+            console.error("Unable to send stop typing event:", error);
+        }
+    }
 
     function getValue(object, camelName, pascalName) {
         return object?.[camelName] ?? object?.[pascalName];
@@ -55,6 +171,68 @@
     function getErrorMessage(data, fallback) {
         return data?.message || data?.Message || fallback;
     }
+
+
+    function updateUserPresence(userId, isOnline) {
+        if (!userId) return;
+
+        const normalizedId = userId.toLowerCase();
+
+        // Update all conversation avatars belonging to this user.
+        document.querySelectorAll(".chat-presence-dot").forEach(dot => {
+            if (
+                (dot.dataset.presenceUserId || "").toLowerCase() !== normalizedId
+            ) {
+                return;
+            }
+
+            dot.classList.toggle("online", isOnline);
+            dot.classList.toggle("offline", !isOnline);
+            dot.title = isOnline ? "Online" : "Offline";
+        });
+
+        // Update the currently selected conversation.
+        const selectedUserInfo = document.querySelector(
+            ".chat-main-user-info[data-presence-user-id]"
+        );
+
+        if (
+            selectedUserInfo &&
+            (selectedUserInfo.dataset.presenceUserId || "").toLowerCase() === normalizedId
+        ) {
+            const status = document.getElementById("selectedUserPresence");
+
+            if (status) {
+                status.textContent = isOnline ? "Online" : "Offline";
+                status.classList.toggle("online", isOnline);
+                status.classList.toggle("offline", !isOnline);
+            }
+        }
+    }
+
+    function syncOnlineUsers(userIds) {
+        if (!Array.isArray(userIds)) return;
+
+        // Default all known contacts to offline.
+        document.querySelectorAll(".chat-presence-dot").forEach(dot => {
+            dot.classList.remove("online");
+            dot.classList.add("offline");
+            dot.title = "Offline";
+        });
+
+        const selectedStatus = document.getElementById("selectedUserPresence");
+
+        if (selectedStatus) {
+            selectedStatus.textContent = "Offline";
+            selectedStatus.classList.remove("online");
+            selectedStatus.classList.add("offline");
+        }
+
+        userIds.forEach(userId => {
+            updateUserPresence(userId, true);
+        });
+    }
+
 
     async function readResponse(response) {
         const contentType = response.headers.get("content-type") || "";
@@ -331,6 +509,20 @@
             form.replaceWith(bubble);
         });
 
+        // Esc = cancel, Ctrl/Cmd + Enter = save
+        textarea.addEventListener("keydown", event => {
+            if (event.key === "Escape") {
+                event.preventDefault();
+                cancelButton.click();
+            } else if (
+                event.key === "Enter" &&
+                (event.ctrlKey || event.metaKey)
+            ) {
+                event.preventDefault();
+                saveButton.click();
+            }
+        });
+
         saveButton.addEventListener("click", async () => {
             const content = textarea.value.trim();
 
@@ -447,6 +639,37 @@
         }
     }
 
+    // Finds a conversation link by id (data attribute first, query string as fallback)
+    function findConversationLink(id) {
+        if (!conversationList || !id) return null;
+
+        const target = String(id).toLowerCase();
+
+        return Array.from(
+            conversationList.querySelectorAll(".chat-conversation")
+        ).find(link => {
+            if ((link.dataset.conversationId || "").toLowerCase() === target) {
+                return true;
+            }
+
+            const url = new URL(link.href, window.location.origin);
+
+            return (
+                (url.searchParams.get("conversationId") || "").toLowerCase() ===
+                target
+            );
+        }) || null;
+    }
+
+    // Newest activity first: move the conversation to the top of the list
+    function moveConversationToTop(id) {
+        const link = findConversationLink(id);
+
+        if (link && conversationList.firstElementChild !== link) {
+            conversationList.prepend(link);
+        }
+    }
+
     function updateConversationPreview(message) {
         if (!conversationList) return;
 
@@ -459,12 +682,10 @@
 
         const sentAt = getValue(message, "sentAt", "SentAt");
 
-        const conversationLink = Array.from(
-            conversationList.querySelectorAll(".chat-conversation")
-        ).find(link => {
-            const url = new URL(link.href, window.location.origin);
-            return url.searchParams.get("conversationId") === conversationId;
-        });
+        const conversationLink = findConversationLink(
+            getValue(message, "conversationId", "ConversationId") ||
+            conversationId
+        );
 
         if (conversationLink) {
             const preview = conversationLink.querySelector(
@@ -504,22 +725,13 @@
         if (
             !incomingConversationId ||
             incomingConversationId.toLowerCase() ===
-                (conversationId || "").toLowerCase() ||
+            (conversationId || "").toLowerCase() ||
             incomingSenderId === currentUserId
         ) {
             return;
         }
 
-        const link = Array.from(
-            conversationList.querySelectorAll(".chat-conversation")
-        ).find(item => {
-            const url = new URL(item.href, window.location.origin);
-
-            return (
-                url.searchParams.get("conversationId") ===
-                incomingConversationId
-            );
-        });
+        const link = findConversationLink(incomingConversationId);
 
         if (!link) return;
 
@@ -558,17 +770,30 @@
         if (
             conversationId &&
             incomingConversationId.toLowerCase() ===
-                conversationId.toLowerCase()
+            conversationId.toLowerCase()
         ) {
             appendMessage(message);
             updateConversationPreview(message);
+            moveConversationToTop(incomingConversationId);
+
+            // The other person just sent a message, so they are no longer typing
+            const incomingSenderId = (
+                getValue(message, "senderId", "SenderId") || ""
+            ).toLowerCase();
+
+            if (incomingSenderId && incomingSenderId !== currentUserId) {
+                clearTimeout(remoteTypingTimeout);
+                hideTypingIndicator();
+            }
         } else {
+            updateConversationPreview(message);
             updateUnreadCount(message);
+            moveConversationToTop(incomingConversationId);
         }
     }
 
     async function connectSignalR() {
-        if (!conversationId || !signalRConfigUrl) return;
+        if (!signalRConfigUrl) return;
 
         if (!window.signalR) {
             console.error("SignalR client library is not loaded.");
@@ -594,6 +819,18 @@
                 })
                 .withAutomaticReconnect()
                 .build();
+
+            connection.on("UserOnline", userId => {
+                updateUserPresence(userId, true);
+            });
+
+            connection.on("UserOffline", userId => {
+                updateUserPresence(userId, false);
+            });
+
+            connection.on("UserTyping", handleUserTyping);
+
+            connection.on("UserStoppedTyping", handleUserStoppedTyping);
 
             connection.on("ReceiveMessage", handleReceiveMessage);
 
@@ -643,30 +880,43 @@
                 }
             });
 
+            async function synchronizePresence() {
+                try {
+                    const onlineUsers = await connection.invoke("GetOnlineUsers");
+                    syncOnlineUsers(onlineUsers);
+                } catch (error) {
+                    console.error("Unable to synchronize presence:", error);
+                }
+            }
+
+            async function joinCurrentConversation() {
+                if (!conversationId) return;
+
+                await connection.invoke(
+                    "JoinConversation",
+                    conversationId
+                );
+            }
+
             connection.onreconnected(async () => {
                 try {
-                    await connection.invoke(
-                        "JoinConversation",
-                        conversationId
-                    );
+                    await joinCurrentConversation();
+                    await synchronizePresence();
                 } catch (error) {
-                    console.error("Unable to rejoin conversation:", error);
+                    console.error("Unable to restore chat connection:", error);
                 }
             });
 
             await connection.start();
 
-            await connection.invoke(
-                "JoinConversation",
-                conversationId
-            );
+            await joinCurrentConversation();
+            await synchronizePresence();
 
             console.info("Chat SignalR connected.");
         } catch (error) {
             console.error("Chat SignalR connection failed:", error);
         }
     }
-
 
     async function sendMessage(event) {
         event.preventDefault();
@@ -708,11 +958,16 @@
             if (data?.message) {
                 appendMessage(data.message);
                 updateConversationPreview(data.message);
+                moveConversationToTop(conversationId);
             } else {
                 throw new Error("Message was sent, but the response was invalid.");
             }
 
             messageInput.value = "";
+
+            clearTimeout(typingTimeout);
+            await stopTyping();
+
             messageInput.focus();
         } catch (error) {
             alert(error.message || "Unable to send message.");
@@ -950,6 +1205,27 @@
     }
 
     if (messageInput) {
+        messageInput.addEventListener("input", () => {
+            if (!conversationId) return;
+
+            clearTimeout(typingTimeout);
+
+            if (messageInput.value.trim().length > 0) {
+                startTyping();
+
+                typingTimeout = setTimeout(() => {
+                    stopTyping();
+                }, 3000);
+            } else {
+                stopTyping();
+            }
+        });
+
+        messageInput.addEventListener("blur", () => {
+            clearTimeout(typingTimeout);
+            stopTyping();
+        });
+
         messageInput.addEventListener("keydown", event => {
             if (
                 event.key === "Enter" &&

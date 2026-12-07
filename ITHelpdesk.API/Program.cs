@@ -34,6 +34,7 @@ builder.Services.AddOpenApi();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddApplication();
 builder.Services.AddSignalR();
+builder.Services.AddSingleton<ChatPresenceTracker>();
 builder.Services.AddScoped<
     IChatMessagePublisher,
     ChatMessagePublisher>();
