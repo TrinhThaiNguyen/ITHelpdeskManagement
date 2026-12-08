@@ -1,3 +1,4 @@
+
 using ITHelpdeshMangament.Models.Auth;
 using ITHelpdeshMangament.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -59,9 +60,26 @@ public class AccountController : Controller
                 return View(model);
             }
 
+            if (string.IsNullOrWhiteSpace(result.AccessToken) ||
+                string.IsNullOrWhiteSpace(result.RefreshToken))
+            {
+                ModelState.AddModelError(
+                    string.Empty,
+                    "Authentication response is incomplete. Please try again.");
+
+                return View(model);
+            }
+
+            // Clear old session before establishing a new login session.
+            HttpContext.Session.Clear();
+
             HttpContext.Session.SetString(
                 "AccessToken",
                 result.AccessToken);
+
+            HttpContext.Session.SetString(
+                "RefreshToken",
+                result.RefreshToken);
 
             HttpContext.Session.SetString(
                 "UserId",
@@ -78,6 +96,10 @@ public class AccountController : Controller
             HttpContext.Session.SetString(
                 "ExpiresAtUtc",
                 result.ExpiresAtUtc.ToString("O"));
+
+            HttpContext.Session.SetString(
+                "RefreshTokenExpiresAtUtc",
+                result.RefreshTokenExpiresAtUtc.ToString("O"));
 
             if (result.EmployeeId.HasValue)
             {
@@ -98,14 +120,14 @@ public class AccountController : Controller
         {
             ModelState.AddModelError(
                 string.Empty,
-               "Unable to connect to the backend API. Please try again.");
+                "Unable to connect to the backend API. Please try again.");
         }
         catch (TaskCanceledException)
             when (!cancellationToken.IsCancellationRequested)
         {
             ModelState.AddModelError(
                 string.Empty,
-               "The backend API took too long to respond. Please try again.");
+                "The backend API took too long to respond. Please try again.");
         }
 
         return View(model);

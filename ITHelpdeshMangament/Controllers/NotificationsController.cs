@@ -1,5 +1,6 @@
 
 using ITHelpdeshMangament.Models.Notifications;
+using ITHelpdeshMangament.Services;
 using ITHelpdeshMangament.Services.Notifications;
 using Microsoft.AspNetCore.Mvc;
 using System.Globalization;
@@ -11,28 +12,36 @@ public class NotificationsController : Controller
 {
     private readonly NotificationApiService _notificationApiService;
     private readonly IConfiguration _configuration;
+    private readonly SessionTokenService _sessionTokenService;
 
     public NotificationsController(
         NotificationApiService notificationApiService,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        SessionTokenService sessionTokenService)
     {
         _notificationApiService = notificationApiService;
         _configuration = configuration;
+        _sessionTokenService = sessionTokenService;
     }
 
     private bool IsNotificationAuthorized()
     {
-        var token = HttpContext.Session.GetString("AccessToken");
-        var expiresAt = HttpContext.Session.GetString("ExpiresAtUtc");
+        var accessToken = HttpContext.Session.GetString("AccessToken");
+        var refreshToken = HttpContext.Session.GetString("RefreshToken");
+        var refreshExpiresAt = HttpContext.Session.GetString(
+            "RefreshTokenExpiresAtUtc");
         var roles = HttpContext.Session.GetString("Roles");
 
-        if (string.IsNullOrWhiteSpace(token) ||
+        // Access Token may have expired, but the Refresh Token
+        // can still be used to obtain a new one.
+        if (string.IsNullOrWhiteSpace(accessToken) ||
+            string.IsNullOrWhiteSpace(refreshToken) ||
             !DateTime.TryParse(
-                expiresAt,
-                null,
+                refreshExpiresAt,
+                CultureInfo.InvariantCulture,
                 DateTimeStyles.RoundtripKind,
                 out var expiration) ||
-            expiration <= DateTime.UtcNow)
+            expiration.ToUniversalTime() <= DateTime.UtcNow)
         {
             HttpContext.Session.Clear();
             return false;
@@ -239,31 +248,45 @@ public class NotificationsController : Controller
     }
 
     [HttpGet]
-    public IActionResult SignalRConfig()
+    public async Task<IActionResult> SignalRConfig(
+     CancellationToken cancellationToken = default)
     {
         if (!IsNotificationAuthorized())
         {
             return Unauthorized();
         }
 
-        var accessToken = HttpContext.Session.GetString("AccessToken");
-        var hubUrl = _configuration["ApiSettings:SignalRHubUrl"];
+        try
+        {
+            var accessToken = await _sessionTokenService
+                .GetValidAccessTokenAsync(cancellationToken);
 
-        if (string.IsNullOrWhiteSpace(accessToken) ||
-            string.IsNullOrWhiteSpace(hubUrl) ||
-            !Uri.TryCreate(hubUrl, UriKind.Absolute, out var hubUri) ||
-            (hubUri.Scheme != Uri.UriSchemeHttp &&
-             hubUri.Scheme != Uri.UriSchemeHttps))
+            var hubUrl = _configuration["ApiSettings:SignalRHubUrl"];
+
+            if (string.IsNullOrWhiteSpace(accessToken) ||
+                string.IsNullOrWhiteSpace(hubUrl) ||
+                !Uri.TryCreate(hubUrl, UriKind.Absolute, out var hubUri) ||
+                (hubUri.Scheme != Uri.UriSchemeHttp &&
+                 hubUri.Scheme != Uri.UriSchemeHttps))
+            {
+                return StatusCode(StatusCodes.Status503ServiceUnavailable);
+            }
+
+            Response.Headers.CacheControl = "no-store";
+
+            return Json(new
+            {
+                accessToken,
+                hubUrl = hubUri.ToString().TrimEnd('/')
+            });
+        }
+        catch (HttpRequestException)
         {
             return StatusCode(StatusCodes.Status503ServiceUnavailable);
         }
-
-        Response.Headers.CacheControl = "no-store";
-
-        return Json(new
+        catch (TaskCanceledException)
         {
-            accessToken,
-            hubUrl = hubUri.ToString().TrimEnd('/')
-        });
+            return StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
     }
 }

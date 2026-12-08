@@ -392,6 +392,45 @@ namespace ITHelpdesk.Infrastructure.Persistence.Migrations
                     b.ToTable("Notifications", (string)null);
                 });
 
+            modelBuilder.Entity("ITHelpdesk.Domain.Entities.RefreshToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ReplacedByTokenHash")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime?>("RevokedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAtUtc");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("RefreshTokens");
+                });
+
             modelBuilder.Entity("ITHelpdesk.Domain.Entities.SlaPolicy", b =>
                 {
                     b.Property<Guid>("Id")
@@ -765,6 +804,12 @@ namespace ITHelpdesk.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ChangedAtUtc");
+
+                    b.HasIndex("ChangedByUserId");
+
+                    b.HasIndex("TargetUserId");
+
                     b.ToTable("UserRoleHistories");
                 });
 
@@ -1097,6 +1142,15 @@ namespace ITHelpdesk.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ITHelpdesk.Domain.Entities.RefreshToken", b =>
+                {
+                    b.HasOne("ITHelpdesk.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ITHelpdesk.Domain.Entities.Ticket", b =>
                 {
                     b.HasOne("ITHelpdesk.Domain.Entities.Employee", "Assignee")
@@ -1197,6 +1251,21 @@ namespace ITHelpdesk.Infrastructure.Persistence.Migrations
                     b.Navigation("SlaPolicy");
 
                     b.Navigation("Ticket");
+                });
+
+            modelBuilder.Entity("ITHelpdesk.Domain.Entities.UserRoleHistory", b =>
+                {
+                    b.HasOne("ITHelpdesk.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ChangedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ITHelpdesk.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("TargetUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ITHelpdesk.Infrastructure.Identity.ApplicationUser", b =>

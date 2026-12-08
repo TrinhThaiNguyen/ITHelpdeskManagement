@@ -86,6 +86,7 @@ builder.Services.AddHttpClient<ChatApiService>(client =>
 });
 
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<SessionTokenService>();
 
 // Configure Session
 builder.Services.AddDistributedMemoryCache();

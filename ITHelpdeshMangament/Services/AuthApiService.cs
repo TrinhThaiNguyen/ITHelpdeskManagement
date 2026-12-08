@@ -1,3 +1,4 @@
+
 using System.Net.Http.Json;
 using ITHelpdeshMangament.Models.Auth;
 
@@ -33,6 +34,24 @@ public class AuthApiService
         return await response.Content.ReadFromJsonAsync<AuthApiResponse>(
             cancellationToken: cancellationToken);
     }
+
+    public async Task<AuthApiResponse?> RefreshTokenAsync(
+        string refreshToken,
+        CancellationToken cancellationToken = default)
+    {
+        var response = await _httpClient.PostAsJsonAsync(
+            "api/auth/refresh",
+            new { RefreshToken = refreshToken },
+            cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            return null;
+        }
+
+        return await response.Content.ReadFromJsonAsync<AuthApiResponse>(
+            cancellationToken: cancellationToken);
+    }
 }
 
 public class AuthApiResponse
@@ -42,6 +61,10 @@ public class AuthApiResponse
     public string AccessToken { get; set; } = string.Empty;
 
     public DateTime ExpiresAtUtc { get; set; }
+
+    public string RefreshToken { get; set; } = string.Empty;
+
+    public DateTime RefreshTokenExpiresAtUtc { get; set; }
 
     public string Email { get; set; } = string.Empty;
 
